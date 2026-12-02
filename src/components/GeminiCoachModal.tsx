@@ -63,7 +63,22 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
           trainingContext,
         }),
       });
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const rawText = await res.text();
+      let data: { reply?: string; error?: string } = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as { reply?: string; error?: string };
+        } catch {
+          data = {};
+        }
+      }
+
+      if (res.status === 404 || res.status === 405) {
+        throw new Error(
+          'Vestavěný AI chat vyžaduje běžící backend server (na statickém webu typu GitHub Pages není dostupný).',
+        );
+      }
+
       if (!res.ok || !data.reply) {
         throw new Error(data.error || `Chyba serveru (${res.status}).`);
       }

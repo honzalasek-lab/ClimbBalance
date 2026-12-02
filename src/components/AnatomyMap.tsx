@@ -12,6 +12,8 @@ import {
   BODY_MUSCLE_PATHS,
   HAND_PLATE_PATHS,
 } from '../data/anatomyPaths';
+import BODY_PLATE_SRC from '../assets/images/anatomy_body_plate_1795783249720.jpg';
+import HAND_PLATE_SRC from '../assets/images/anatomy_hand_plate_1795783247367.jpg';
 
 interface AnatomyMapProps {
   mode: AnatomyMapMode;
@@ -26,9 +28,6 @@ interface AnatomyMapProps {
   compact?: boolean;
   periodDays?: number;
 }
-
-const BODY_PLATE_SRC = '/src/assets/images/anatomy_body_plate_1795783249720.jpg';
-const HAND_PLATE_SRC = '/src/assets/images/anatomy_hand_plate_1795783247367.jpg';
 
 // 4-tier load palette tuned for overlay blending over neutral grey #8C9690 muscle plates
 const LEVEL_PALETTE = {
