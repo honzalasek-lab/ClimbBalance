@@ -1,22 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
-  Bike,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Clock,
-  Dumbbell,
-  Feather,
   Info,
-  Mountain,
   Pencil,
   RotateCcw,
   Sparkles,
   Sun,
   TrendingUp,
 } from 'lucide-react';
+import climberHeroBanner from '../assets/images/climber_hero_banner_1796244277582.jpg';
+import sportBadmintonImg from '../assets/images/sport_badminton_1796244675307.jpg';
+import sportClimbingImg from '../assets/images/sport_climbing_1796244673766.jpg';
+import sportCyclingImg from '../assets/images/sport_cycling_1796244675214.jpg';
+import sportHomeMatImg from '../assets/images/sport_home_mat_1796246279932.jpg';
+import { SportVectorIcon } from './SportVectorIcon';
 import { SUPPLEMENT_CATALOG, SYMPTOM_AREA_LABELS } from '../data/physiology';
 import {
   AppSettings,
@@ -51,7 +53,10 @@ interface OverviewTabProps {
   onOpenRecoveryModal: () => void;
   onOpenGeminiCoach: () => void;
   onToggleSupplement: (key: SupplementKey) => void;
-  onNavigateToTab: (tab: 'overview' | 'workout' | 'progress' | 'settings') => void;
+  onNavigateToTab: (
+    tab: 'overview' | 'workout' | 'progress' | 'settings',
+    targetSectionId?: string
+  ) => void;
   onLoadDemoWeek: () => void;
 }
 
@@ -94,6 +99,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const [showSupplementsInfo, setShowSupplementsInfo] = useState(false);
   const [chartType, setChartType] = useState<OverviewChartType>('daily_rhythm');
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
+  const [heroImageFailed, setHeroImageFailed] = useState(false);
+  const [failedQuickImages, setFailedQuickImages] = useState<Partial<Record<SportType, boolean>>>({});
 
   const workouts7d = getRollingWorkouts(workouts, 7, nowMs);
   const totalMin7d = workouts7d.reduce((a, w) => a + w.durationMin, 0);
@@ -134,17 +141,48 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
   const statusTone =
     recovery.overallLevel === 'conservative'
-      ? 'bg-[#251819] border-[#EF4444]/35'
+      ? 'bg-[#2B0D10] border-[#EF4444]/55'
       : recovery.overallLevel === 'caution'
-        ? 'bg-[#231E15] border-[#F59E0B]/30'
-        : 'bg-[#15221B] border-[#22C55E]/25';
+        ? 'bg-[#271609] border-[#F97316]/50'
+        : recovery.overallLevel === 'active'
+          ? 'bg-[#182606] border-[#A3E635]/50'
+          : 'bg-[#072312] border-[#16A34A]/55';
 
   const statusLabelColor =
     recovery.overallLevel === 'conservative'
-      ? 'text-[#F87171]'
+      ? 'text-[#FCA5A5]'
       : recovery.overallLevel === 'caution'
-        ? 'text-[#FBBF24]'
-        : 'text-[#4ADE80]';
+        ? 'text-[#FDBA74]'
+        : recovery.overallLevel === 'active'
+          ? 'text-[#D9F99D]'
+          : 'text-[#4ADE80]';
+
+  const statusScrimGradient =
+    recovery.overallLevel === 'conservative'
+      ? 'from-[#26090C]/92 via-[#4A1217]/68 to-[#DC2626]/32'
+      : recovery.overallLevel === 'caution'
+        ? 'from-[#231206]/92 via-[#43200A]/68 to-[#EA580C]/30'
+        : recovery.overallLevel === 'active'
+          ? 'from-[#142005]/92 via-[#2A4209]/68 to-[#84CC16]/32'
+          : 'from-[#051D0E]/92 via-[#0B3B1E]/68 to-[#15803D]/35';
+
+  const statusBottomGradient =
+    recovery.overallLevel === 'conservative'
+      ? 'from-[#1F070A]/90 via-[#7F1D1D]/25 to-transparent'
+      : recovery.overallLevel === 'caution'
+        ? 'from-[#1C0E05]/90 via-[#7C2D12]/22 to-transparent'
+        : recovery.overallLevel === 'active'
+          ? 'from-[#111B04]/90 via-[#4D7C0F]/24 to-transparent'
+          : 'from-[#04180B]/90 via-[#14532D]/25 to-transparent';
+
+  const statusColorBlend =
+    recovery.overallLevel === 'conservative'
+      ? 'bg-[#EF4444]/35'
+      : recovery.overallLevel === 'caution'
+        ? 'bg-[#F97316]/32'
+        : recovery.overallLevel === 'active'
+          ? 'bg-[#A3E635]/30'
+          : 'bg-[#16A34A]/36';
 
   // Gauge arc computation (orientation readiness visual — NOT biological recovery %)
   const gaugeScore = useMemo(() => {
@@ -154,7 +192,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     score -= penalty(recovery.gripAndForearms.level);
     score -= penalty(recovery.legsAndRebounds.level);
     score -= penalty(recovery.neuromuscularAndSystemic.level);
-    if (recovery.overallLevel === 'conservative') score = Math.min(score, 32);
+    if (recovery.overallLevel === 'conservative') score = Math.min(score, 30);
     return Math.max(18, Math.min(96, score));
   }, [recovery]);
 
@@ -162,15 +200,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     recovery.overallLevel === 'conservative'
       ? '#EF4444'
       : recovery.overallLevel === 'caution'
-        ? '#F59E0B'
-        : '#22C55E';
+        ? '#F97316'
+        : recovery.overallLevel === 'active'
+          ? '#A3E635'
+          : '#22C55E';
 
   const gaugeLabel =
     recovery.overallLevel === 'conservative'
-      ? 'Šetřit'
+      ? 'Pauza'
       : recovery.overallLevel === 'caution'
         ? 'Pozor'
-        : 'Dobré';
+        : recovery.overallLevel === 'active'
+          ? 'Zátěž'
+          : 'Dobré';
 
   // Arc math for 180° semicircular gauge
   const arcLen = 157; // pi * r (r=50)
@@ -180,31 +222,41 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     sport: SportType;
     label: string;
     minutes: number;
-    icon: React.ReactNode;
+    image: string;
+    imageClassName: string;
+    iconBoxClass: string;
   }[] = [
     {
       sport: 'climbing',
       label: 'Lezení',
       minutes: settings.defaultSportDurations?.climbing ?? 150,
-      icon: <Mountain className="w-5 h-5" />,
+      image: sportClimbingImg,
+      imageClassName: 'object-cover object-center',
+      iconBoxClass: 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]',
     },
     {
       sport: 'badminton',
       label: 'Badminton',
       minutes: settings.defaultSportDurations?.badminton ?? 60,
-      icon: <Feather className="w-5 h-5" />,
+      image: sportBadmintonImg,
+      imageClassName: 'object-cover object-center',
+      iconBoxClass: 'bg-[#34D399]/15 border-[#34D399]/30 text-[#34D399]',
     },
     {
       sport: 'home',
       label: 'Domácí cvičení',
       minutes: settings.defaultSportDurations?.home ?? 35,
-      icon: <Dumbbell className="w-5 h-5" />,
+      image: sportHomeMatImg,
+      imageClassName: 'object-cover object-center',
+      iconBoxClass: 'bg-[#A8C7FA]/15 border-[#A8C7FA]/30 text-[#A8C7FA]',
     },
     {
       sport: 'cycling',
       label: 'Kolo',
       minutes: settings.defaultSportDurations?.cycling ?? 90,
-      icon: <Bike className="w-5 h-5" />,
+      image: sportCyclingImg,
+      imageClassName: 'object-cover object-[50%_35%]',
+      iconBoxClass: 'bg-[#F472B6]/15 border-[#F472B6]/30 text-[#F472B6]',
     },
   ];
 
@@ -237,63 +289,89 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column (7 cols) */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Hero Recommendation Card with Visual Balance Gauge + Collapsible Details */}
-          <section className={`rounded-3xl border p-5 transition-colors ${statusTone}`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              {/* Visual Orientation Balance Gauge */}
-              <div className="flex items-center gap-4 min-w-0">
-                <button
-                  type="button"
-                  onClick={onOpenRecoveryModal}
-                  aria-label="Otevřít podrobnou regeneraci"
-                  className="relative shrink-0 w-24 h-16 flex items-end justify-center group"
-                >
-                  <svg viewBox="0 0 120 72" className="w-full h-full overflow-visible">
-                    <path
-                      d="M 10 62 A 50 50 0 0 1 110 62"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.12)"
-                      strokeWidth="10"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M 10 62 A 50 50 0 0 1 110 62"
-                      fill="none"
-                      stroke={gaugeColor}
-                      strokeWidth="10"
-                      strokeLinecap="round"
-                      strokeDasharray={`${arcFill} ${arcLen}`}
-                    />
-                    <text
-                      x="60"
-                      y="54"
-                      textAnchor="middle"
-                      fill="#E6E9ED"
-                      fontSize="13"
-                      fontWeight="700"
-                    >
-                      {gaugeLabel}
-                    </text>
-                    <text
-                      x="60"
-                      y="68"
-                      textAnchor="middle"
-                      fill="#9BA3AF"
-                      fontSize="8.5"
-                      fontWeight="500"
-                    >
-                      Rovnováha
-                    </text>
-                  </svg>
-                </button>
+          {/* Hero Recommendation Card with Blended Background Image, Balance Gauge & Collapsible Details */}
+          <section className={`relative overflow-hidden rounded-3xl border p-5 transition-colors ${statusTone}`}>
+            {!heroImageFailed && (
+              <>
+                <img
+                  src={climberHeroBanner}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroImageFailed(true)}
+                  className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-[76%_32%] opacity-65 sm:opacity-70"
+                />
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 mix-blend-color ${statusColorBlend}`}
+                />
+              </>
+            )}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${statusScrimGradient}`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${statusBottomGradient}`}
+            />
 
-                <div className="space-y-1 min-w-0">
-                  <div className={`text-xs font-semibold ${statusLabelColor}`}>
-                    Aktuální doporučení · Orientační model
-                  </div>
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#E6E9ED] text-balance">
-                    {recovery.headline}
-                  </h1>
+            <div className="relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* Visual Orientation Balance Gauge */}
+                <div className="flex items-center gap-4 min-w-0">
+                  <button
+                    type="button"
+                    onClick={onOpenRecoveryModal}
+                    aria-label="Otevřít podrobnou regeneraci"
+                    className="relative shrink-0 w-24 h-16 flex items-end justify-center group"
+                  >
+                    <svg viewBox="0 0 120 72" className="w-full h-full overflow-visible">
+                      <path
+                        d="M 10 62 A 50 50 0 0 1 110 62"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.14)"
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M 10 62 A 50 50 0 0 1 110 62"
+                        fill="none"
+                        stroke={gaugeColor}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={`${arcFill} ${arcLen}`}
+                      />
+                      <text
+                        x="60"
+                        y="54"
+                        textAnchor="middle"
+                        fill="#E6E9ED"
+                        fontSize="13"
+                        fontWeight="700"
+                      >
+                        {gaugeLabel}
+                      </text>
+                      <text
+                        x="60"
+                        y="68"
+                        textAnchor="middle"
+                        fill="#9BA3AF"
+                        fontSize="8.5"
+                        fontWeight="500"
+                      >
+                        Rovnováha
+                      </text>
+                    </svg>
+                  </button>
+
+                  <div className="space-y-1 min-w-0">
+                    <div className={`text-xs font-semibold ${statusLabelColor}`}>
+                      Aktuální doporučení · Orientační model
+                    </div>
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#E6E9ED] text-balance">
+                      {recovery.headline}
+                    </h1>
                   {recovery.hoursSinceLastClimbing !== null && (
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular text-[#CBD5E1] pt-0.5">
                       <Clock className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
@@ -318,7 +396,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl bg-[#A8C7FA] px-3.5 py-2 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB] transition-colors whitespace-nowrap"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Konzultace s Gemini
+                  Konzultace s AI
                 </button>
               </div>
             </div>
@@ -328,7 +406,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenRecoveryModal}
-                className="rounded-2xl bg-[#0E1113]/65 border border-white/[0.06] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
+                className="rounded-2xl bg-[#0E1113]/75 backdrop-blur-sm border border-white/[0.08] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
               >
                 <div className="text-[11px] text-[#9BA3AF] truncate">Úchop &amp; prsty</div>
                 <div
@@ -348,7 +426,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenRecoveryModal}
-                className="rounded-2xl bg-[#0E1113]/65 border border-white/[0.06] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
+                className="rounded-2xl bg-[#0E1113]/75 backdrop-blur-sm border border-white/[0.08] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
               >
                 <div className="text-[11px] text-[#9BA3AF] truncate">Nohy &amp; odrazy</div>
                 <div
@@ -368,7 +446,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenRecoveryModal}
-                className="rounded-2xl bg-[#0E1113]/65 border border-white/[0.06] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
+                className="rounded-2xl bg-[#0E1113]/75 backdrop-blur-sm border border-white/[0.08] p-3 text-left hover:bg-[#0E1113]/90 transition-colors"
               >
                 <div className="text-[11px] text-[#9BA3AF] truncate">Celková únava</div>
                 <div
@@ -459,6 +537,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   )}
                 </div>
               )}
+              </div>
             </div>
           </section>
 
@@ -478,26 +557,47 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {quickButtons.map((btn) => (
-                <button
-                  key={btn.sport}
-                  type="button"
-                  onClick={() => onQuickLog(btn.sport, btn.minutes)}
-                  className="min-h-[68px] flex items-center gap-3 rounded-2xl bg-[#1E2329] border border-white/[0.06] px-3.5 py-3 text-left hover:bg-[#252C34] active:scale-[0.98] transition-all"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#A8C7FA]/15 text-[#A8C7FA]">
-                    {btn.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#E6E9ED] truncate">
-                      {btn.label}
+              {quickButtons.map((btn) => {
+                const imgFailed = Boolean(failedQuickImages[btn.sport]);
+                return (
+                  <button
+                    key={btn.sport}
+                    type="button"
+                    onClick={() => onQuickLog(btn.sport, btn.minutes)}
+                    className="group relative overflow-hidden min-h-[70px] flex items-center gap-2.5 sm:gap-3 rounded-2xl bg-[#1E2329] border border-white/[0.06] px-3 py-2.5 text-left hover:bg-[#252C34] active:scale-[0.98] transition-all"
+                  >
+                    {!imgFailed && (
+                      <img
+                        src={btn.image}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedQuickImages((prev) => ({ ...prev, [btn.sport]: true }))
+                        }
+                        className={`pointer-events-none select-none absolute inset-0 h-full w-full opacity-42 group-hover:opacity-52 transition-all duration-200 group-hover:scale-[1.04] ${btn.imageClassName}`}
+                      />
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14181D]/92 via-[#14181D]/68 to-[#14181D]/28"
+                    />
+                    <div
+                      className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-[#0E1113]/65 backdrop-blur-sm ${btn.iconBoxClass}`}
+                    >
+                      <SportVectorIcon sport={btn.sport} className="w-6 h-6" />
                     </div>
-                    <div className="font-mono-tabular text-xs text-[#9BA3AF]">
-                      {btn.minutes} min
+                    <div className="relative z-10 min-w-0 drop-shadow-sm">
+                      <div className="text-sm font-semibold text-[#E6E9ED] truncate">
+                        {btn.label}
+                      </div>
+                      <div className="font-mono-tabular text-xs text-[#CBD5E1]">
+                        {btn.minutes} min
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
 
             {lastWorkout && (
@@ -628,7 +728,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <h2 className="text-base font-semibold text-[#E6E9ED]">Posledních 7 dní</h2>
               <button
                 type="button"
-                onClick={() => onNavigateToTab('progress')}
+                onClick={() => onNavigateToTab('progress', 'anatomy-map-section')}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#A8C7FA] min-h-[36px]"
               >
                 Svalová mapa

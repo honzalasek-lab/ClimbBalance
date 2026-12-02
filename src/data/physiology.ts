@@ -726,6 +726,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
     badminton: {},
     cycling: {},
   },
+  preferredAiProvider: 'builtin_gemini',
+  aiConfigured: false,
+  customAiName: 'Vlastní AI',
+  customAiUrl: '',
 };
 
 export function createInitialEmptyState(): AppDataState {

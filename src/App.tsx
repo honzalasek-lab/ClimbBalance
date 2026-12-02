@@ -3,8 +3,10 @@ import { AlertTriangle, BarChart3, Dumbbell, Home, Settings, ShieldCheck, X } fr
 import { GeminiCoachModal } from './components/GeminiCoachModal';
 import { MorningCheckInModal } from './components/MorningCheckInModal';
 import { MuscleDetailSheet } from './components/MuscleDetailSheet';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewTab } from './components/OverviewTab';
 import { ProgressTab } from './components/ProgressTab';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuickLogModal } from './components/QuickLogModal';
 import { RecoveryModal } from './components/RecoveryModal';
 import { ScienceModal } from './components/ScienceModal';
@@ -63,6 +65,7 @@ export default function App() {
   const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
   const [scienceModalOpen, setScienceModalOpen] = useState(false);
   const [geminiCoachOpen, setGeminiCoachOpen] = useState(false);
+  const [highlightAiSetup, setHighlightAiSetup] = useState(false);
   const [selectedMuscleId, setSelectedMuscleId] = useState<MuscleGroupId | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<JointTendonId | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -156,14 +159,50 @@ export default function App() {
     omega3: false,
   };
 
-  const switchTab = (tab: MainTab) => {
+  const switchTab = (tab: MainTab, targetSectionId?: string) => {
     triggerHaptic('tap', state.settings.hapticsEnabled);
     if (tab !== 'workout') {
       setEditingWorkout(null);
       setRepeatingWorkout(null);
     }
+    if (tab !== 'settings') {
+      setHighlightAiSetup(false);
+    }
+    if (tab === 'progress' && targetSectionId === 'anatomy-map-section') {
+      setProgressPeriodDays(7);
+    }
     setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (targetSectionId) {
+      window.setTimeout(() => {
+        const el = document.getElementById(targetSectionId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 90);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const openAiSettingsInTab = () => {
+    triggerHaptic('tap', state.settings.hapticsEnabled);
+    setGeminiCoachOpen(false);
+    setHighlightAiSetup(true);
+    setActiveTab('settings');
+    window.setTimeout(() => {
+      document
+        .getElementById('ai-provider-settings')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const handleOpenAiConsult = () => {
+    if (!state.settings.aiConfigured) {
+      openAiSettingsInTab();
+      return;
+    }
+    triggerHaptic('tap', state.settings.hapticsEnabled);
+    setGeminiCoachOpen(true);
   };
 
   const handleSaveQuickLog = (entry: WorkoutEntry) => {
@@ -271,10 +310,10 @@ export default function App() {
   };
 
   const navItems: { id: MainTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Přehled', icon: <Home className="w-5 h-5" /> },
-    { id: 'workout', label: 'Trénink', icon: <Dumbbell className="w-5 h-5" /> },
-    { id: 'progress', label: 'Progres', icon: <BarChart3 className="w-5 h-5" /> },
-    { id: 'settings', label: 'Nastavení', icon: <Settings className="w-5 h-5" /> },
+    { id: 'overview', label: 'Přehled', icon: <Home className="w-[22px] h-[22px]" /> },
+    { id: 'workout', label: 'Trénink', icon: <Dumbbell className="w-[22px] h-[22px]" /> },
+    { id: 'progress', label: 'Progres', icon: <BarChart3 className="w-[22px] h-[22px]" /> },
+    { id: 'settings', label: 'Nastavení', icon: <Settings className="w-[22px] h-[22px]" /> },
   ];
 
   const recentWorkouts = useMemo(
@@ -335,7 +374,9 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-10">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 pt-4 sm:pt-6 pb-36 md:pb-10">
+        <PWAInstallButton variant="banner" />
+
         {storageWarning && (
           <div
             role="alert"
@@ -378,10 +419,7 @@ export default function App() {
               triggerHaptic('tap', state.settings.hapticsEnabled);
               setRecoveryModalOpen(true);
             }}
-            onOpenGeminiCoach={() => {
-              triggerHaptic('tap', state.settings.hapticsEnabled);
-              setGeminiCoachOpen(true);
-            }}
+            onOpenGeminiCoach={handleOpenAiConsult}
             onToggleSupplement={handleToggleSupplement}
             onNavigateToTab={switchTab}
             onLoadDemoWeek={handleLoadDemoWeek}
@@ -425,10 +463,7 @@ export default function App() {
             }}
             onEditWorkout={handleEditWorkout}
             onDeleteWorkout={handleDeleteWorkout}
-            onOpenGeminiCoach={() => {
-              triggerHaptic('tap', state.settings.hapticsEnabled);
-              setGeminiCoachOpen(true);
-            }}
+            onOpenGeminiCoach={handleOpenAiConsult}
           />
         )}
 
@@ -443,14 +478,20 @@ export default function App() {
             onOpenScienceModal={() => setScienceModalOpen(true)}
             onLoadDemoWeek={handleLoadDemoWeek}
             onResetAllData={handleResetAllData}
+            highlightAiSetup={highlightAiSetup}
+            onDismissAiSetupHighlight={() => setHighlightAiSetup(false)}
+            onOpenAiConsultAfterSetup={() => {
+              setHighlightAiSetup(false);
+              setGeminiCoachOpen(true);
+            }}
           />
         )}
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (Android Material 3 thumb zone, 60px) */}
+      {/* Mobile Fixed Bottom Navigation Bar (lifted ~5mm above gesture / Circle to Search bar) */}
       <nav
         aria-label="Mobilní navigace"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-[60px] bg-[#14181C]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-4 items-center px-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14181C]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-4 items-center gap-1.5 px-2.5 pt-2.5 pb-[max(28px,env(safe-area-inset-bottom))]"
       >
         {navItems.map((item) => {
           const active = activeTab === item.id;
@@ -459,18 +500,16 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => switchTab(item.id)}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors"
+              className={`min-h-[56px] w-full flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-all active:scale-[0.97] ${
+                active
+                  ? 'bg-[#A8C7FA]/16 border-[#A8C7FA]/55 text-[#A8C7FA]'
+                  : 'bg-[#1B2026]/80 border-white/[0.1] text-[#9BA3AF] hover:border-white/[0.18] hover:text-[#E6E9ED]'
+              }`}
             >
-              <div
-                className={`px-4 py-1 rounded-full transition-colors ${
-                  active ? 'bg-[#A8C7FA]/20 text-[#A8C7FA]' : 'text-[#9BA3AF]'
-                }`}
-              >
-                {item.icon}
-              </div>
+              {item.icon}
               <span
-                className={`text-[10px] font-medium tracking-tight ${
-                  active ? 'text-[#E6E9ED] font-semibold' : 'text-[#9BA3AF]'
+                className={`text-[11px] leading-none tracking-tight ${
+                  active ? 'text-[#E6E9ED] font-semibold' : 'font-medium text-[#9BA3AF]'
                 }`}
               >
                 {item.label}
@@ -480,11 +519,13 @@ export default function App() {
         })}
       </nav>
 
+      <OfflineIndicator />
+
       {/* Toast Notification */}
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#222830] border border-white/[0.12] px-4 py-2.5 text-xs font-medium text-[#E6E9ED] shadow-xl whitespace-nowrap"
+          className="fixed bottom-[calc(92px_+_max(28px,env(safe-area-inset-bottom)))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#222830] border border-white/[0.12] px-4 py-2.5 text-xs font-medium text-[#E6E9ED] shadow-xl whitespace-nowrap"
         >
           {toastText}
         </div>
@@ -548,6 +589,7 @@ export default function App() {
         isOpen={geminiCoachOpen}
         onClose={() => setGeminiCoachOpen(false)}
         state={state}
+        onOpenAiSettings={openAiSettingsInTab}
       />
     </div>
   );

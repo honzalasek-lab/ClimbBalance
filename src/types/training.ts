@@ -145,6 +145,15 @@ export interface SportCoefficientProfile {
   evidenceTier: EvidenceTier;
 }
 
+export type AiProviderId =
+  | 'builtin_gemini'
+  | 'gemini_web'
+  | 'chatgpt'
+  | 'claude'
+  | 'perplexity'
+  | 'copilot'
+  | 'custom';
+
 export interface AppSettings {
   bodyWeightKg: number;
   defaultRestSec: number;
@@ -157,6 +166,10 @@ export interface AppSettings {
   preferredVariants: Record<MovementPattern, string>;
   customExerciseCoefficients: Record<string, Partial<Record<MuscleGroupId, number>>>;
   customSportCoefficients: Record<SportType, Partial<Record<MuscleGroupId, number>>>;
+  preferredAiProvider?: AiProviderId;
+  aiConfigured?: boolean;
+  customAiName?: string;
+  customAiUrl?: string;
 }
 
 export interface AppDataState {
@@ -248,7 +261,7 @@ export interface WeeklyAuTrend {
 }
 
 export interface RecoverySummary {
-  overallLevel: 'ready' | 'caution' | 'conservative';
+  overallLevel: 'ready' | 'active' | 'caution' | 'conservative';
   headline: string;
   summaryText: string;
   recommendations: string[];

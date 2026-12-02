@@ -1,15 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
+  Bike,
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Download,
+  Dumbbell,
+  Feather,
   Info,
+  Mountain,
   Pencil,
+  Repeat,
   Sparkles,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
+import climberHeroBanner from '../assets/images/climber_hero_banner_1796244277582.jpg';
+import sportBadmintonImg from '../assets/images/sport_badminton_1796244675307.jpg';
+import sportClimbingImg from '../assets/images/sport_climbing_1796244673766.jpg';
+import sportCyclingImg from '../assets/images/sport_cycling_1796244675214.jpg';
+import sportHomeWorkoutImg from '../assets/images/sport_home_mat_1796246279932.jpg';
 import { AnatomyMap } from './AnatomyMap';
 import { ExerciseProgressCard } from './ExerciseProgressCard';
 import { SYMPTOM_AREA_LABELS } from '../data/physiology';
@@ -64,6 +77,32 @@ const SPORT_COLORS: Record<SportType, string> = {
   cycling: '#F472B6',
 };
 
+const SPORT_THUMBNAILS: Record<
+  SportType,
+  { img: string; borderClass: string; icon: React.ReactNode }
+> = {
+  climbing: {
+    img: sportClimbingImg,
+    borderClass: 'border-[#F59E0B]/45',
+    icon: <Mountain className="w-4 h-4 text-[#F59E0B]" />,
+  },
+  badminton: {
+    img: sportBadmintonImg,
+    borderClass: 'border-[#34D399]/45',
+    icon: <Feather className="w-4 h-4 text-[#34D399]" />,
+  },
+  home: {
+    img: sportHomeWorkoutImg,
+    borderClass: 'border-[#A8C7FA]/45',
+    icon: <Dumbbell className="w-4 h-4 text-[#A8C7FA]" />,
+  },
+  cycling: {
+    img: sportCyclingImg,
+    borderClass: 'border-[#F472B6]/45',
+    icon: <Bike className="w-4 h-4 text-[#F472B6]" />,
+  },
+};
+
 export const ProgressTab: React.FC<ProgressTabProps> = ({
   state,
   periodDays,
@@ -86,6 +125,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   const [selectedTimelineIdx, setSelectedTimelineIdx] = useState<number | null>(null);
   const [showPatternInfo, setShowPatternInfo] = useState(false);
   const [showTimelineList, setShowTimelineList] = useState(false);
+  const [summaryBgFailed, setSummaryBgFailed] = useState(false);
+  const [failedThumbSports, setFailedThumbSports] = useState<Partial<Record<SportType, boolean>>>({});
 
   const workoutsInPeriod = getRollingWorkouts(state.workouts, periodDays, nowMs);
   const totalMinutes = workoutsInPeriod.reduce((a, w) => a + w.durationMin, 0);
@@ -203,7 +244,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#A8C7FA] px-3.5 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB] whitespace-nowrap"
           >
             <Sparkles className="w-4 h-4" />
-            Probrat s Gemini
+            Konzultace s AI
           </button>
           <button
             type="button"
@@ -224,44 +265,88 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         </div>
       </div>
 
-      {/* 4 Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
-          <div className="text-xs text-[#9BA3AF]">Počet jednotek</div>
-          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
-            {workoutsInPeriod.length}
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
-          <div className="text-xs text-[#9BA3AF]">Odtrénovaný čas</div>
-          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
-            {(totalMinutes / 60).toFixed(1)} h
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
-          <div className="text-xs text-[#9BA3AF]">Týdenní pravidelnost</div>
-          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
-            {weeklyRegularity} / týd.
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
-          <div className="text-xs text-[#9BA3AF]">Kumulovaná zátěž (min × RPE)</div>
-          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#A8C7FA]">
-            {totalAu} AU
-          </div>
-          {periodDays === 7 && weeklyAuTrend.deltaPct !== null && (
-            <div
-              className={`mt-0.5 text-[11px] font-mono-tabular ${
-                weeklyAuTrend.isSpike ? 'text-[#FBBF24] font-semibold' : 'text-[#9BA3AF]'
-              }`}
-            >
-              {weeklyAuTrend.deltaPct > 0 ? '+' : ''}
-              {weeklyAuTrend.deltaPct} % vs 4týd. průměr
-              {weeklyAuTrend.isSpike ? ' · skok!' : ''}
+      {/* Unified Atmospheric 4-Metric Summary Card */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#131820] p-4 sm:p-5">
+        {!summaryBgFailed && (
+          <img
+            src={climberHeroBanner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setSummaryBgFailed(true)}
+            className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-[75%_30%] opacity-30"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0E1113]/92 via-[#121924]/82 to-[#1E3A5F]/28"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E1113]/90 via-transparent to-black/25"
+        />
+
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl bg-[#0E1113]/70 backdrop-blur-sm border border-white/[0.07] p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#9BA3AF]">
+              <span>Počet jednotek</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#A8C7FA]/15 text-[#A8C7FA]">
+                <Activity className="w-3.5 h-3.5" />
+              </span>
             </div>
-          )}
+            <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+              {workoutsInPeriod.length}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#0E1113]/70 backdrop-blur-sm border border-white/[0.07] p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#9BA3AF]">
+              <span>Odtrénovaný čas</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#34D399]/15 text-[#34D399]">
+                <Clock className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+              {(totalMinutes / 60).toFixed(1)} h
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#0E1113]/70 backdrop-blur-sm border border-white/[0.07] p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#9BA3AF]">
+              <span>Týdenní pravidelnost</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F59E0B]/15 text-[#F59E0B]">
+                <Repeat className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+              {weeklyRegularity} / týd.
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#0E1113]/70 backdrop-blur-sm border border-white/[0.07] p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#9BA3AF]">
+              <span>Kumulovaná zátěž</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#A8C7FA]/15 text-[#A8C7FA]">
+                <TrendingUp className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#A8C7FA]">
+              {totalAu} AU
+            </div>
+            {periodDays === 7 && weeklyAuTrend.deltaPct !== null && (
+              <div
+                className={`mt-0.5 text-[11px] font-mono-tabular ${
+                  weeklyAuTrend.isSpike ? 'text-[#FBBF24] font-semibold' : 'text-[#9BA3AF]'
+                }`}
+              >
+                {weeklyAuTrend.deltaPct > 0 ? '+' : ''}
+                {weeklyAuTrend.deltaPct} % vs 4týd. průměr
+                {weeklyAuTrend.isSpike ? ' · skok!' : ''}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Home Strength Exercise Progression Chart */}
       <ExerciseProgressCard
@@ -273,7 +358,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       {/* Main Split: Anatomy Map + Dual-Type Charts & Underloaded Muscles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Anatomy Map (7 cols) */}
-        <section className="lg:col-span-7 rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+        <section
+          id="anatomy-map-section"
+          className="lg:col-span-7 scroll-mt-16 md:scroll-mt-20 rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3"
+        >
           <div>
             <h2 className="text-lg font-bold text-[#E6E9ED]">
               Anatomická analýza zátěže
@@ -293,26 +381,37 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             onSelectJoint={onSelectJoint}
           />
 
-          {/* Period Balance: Least loaded muscles */}
+          {/* Period Balance: Least loaded muscles with subtle stimulus fill */}
           <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-2">
             <div className="text-xs font-semibold text-[#E6E9ED]">
               Nejméně zatížené partie{' '}
               {periodDays === 365 ? 'za poslední rok' : `za posledních ${periodDays} dní`}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {underloadedMuscles.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => onSelectMuscle(m.id)}
-                  className="rounded-xl bg-[#171B1F] border border-white/[0.06] px-2.5 py-2 text-left hover:border-[#A8C7FA]/40 transition-colors"
-                >
-                  <div className="text-[11px] font-medium text-[#E6E9ED] truncate">{m.name}</div>
-                  <div className="font-mono-tabular text-[11px] text-[#5D8466] font-semibold">
-                    {m.weightedVolumePeriod} v.s.
-                  </div>
-                </button>
-              ))}
+              {underloadedMuscles.map((m) => {
+                const targetPeriodSets = Math.max(8, 10 * (periodDays / 7));
+                const fillPct = Math.min(100, Math.round((m.weightedVolumePeriod / targetPeriodSets) * 100));
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onSelectMuscle(m.id)}
+                    className="relative overflow-hidden rounded-xl bg-[#171B1F] border border-white/[0.06] px-2.5 py-2.5 text-left hover:border-[#A8C7FA]/40 transition-colors"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-[#5D8466]/15 transition-all"
+                      style={{ width: `${fillPct}%` }}
+                    />
+                    <div className="relative z-10">
+                      <div className="text-[11px] font-medium text-[#E6E9ED] truncate">{m.name}</div>
+                      <div className="font-mono-tabular text-[11px] text-[#87AE8F] font-semibold">
+                        {m.weightedVolumePeriod} v.s.
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -458,41 +557,36 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             )}
           </section>
 
-          {/* Supplement Adherence */}
-          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#E6E9ED]">
-                Pravidelnost suplementace
+          {/* Compact Supplement Strip */}
+          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] px-4 py-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#E6E9ED]">
+                Suplementace v období
               </h2>
-              <span className="text-xs font-mono-tabular text-[#9BA3AF]">
+              <span className="text-[11px] font-mono-tabular text-[#9BA3AF]">
                 {supEntries.length}/{periodDays} dnů
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
-                <span className="text-[#CBD5E1]">Kreatin</span>
-                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
-                  {supTotals.creatine}×
-                </span>
-              </div>
-              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
-                <span className="text-[#CBD5E1]">Vitamin D3</span>
-                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
-                  {supTotals.vitaminD3}×
-                </span>
-              </div>
-              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
-                <span className="text-[#CBD5E1]">Hořčík</span>
-                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
-                  {supTotals.magnesium}×
-                </span>
-              </div>
-              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
-                <span className="text-[#CBD5E1]">Omega-3</span>
-                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
-                  {supTotals.omega3}×
-                </span>
-              </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              {[
+                { label: 'Kreatin', count: supTotals.creatine },
+                { label: 'D3', count: supTotals.vitaminD3 },
+                { label: 'Hořčík', count: supTotals.magnesium },
+                { label: 'Omega-3', count: supTotals.omega3 },
+              ].map((sup) => (
+                <div
+                  key={sup.label}
+                  className="rounded-xl bg-[#111518] px-2.5 py-2 flex items-center justify-between gap-1.5"
+                >
+                  <span className="inline-flex items-center gap-1 text-[#CBD5E1] truncate">
+                    <Check className="w-3 h-3 text-[#4ADE80] shrink-0" />
+                    <span className="truncate">{sup.label}</span>
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-[#E6E9ED] shrink-0">
+                    {sup.count}×
+                  </span>
+                </div>
+              ))}
             </div>
           </section>
         </div>
@@ -614,28 +708,51 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           <p className="text-xs text-[#9BA3AF]">V tomto období nejsou žádné záznamy.</p>
         ) : (
           <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.05]">
-            {workoutsInPeriod.map((w) => (
+            {workoutsInPeriod.map((w) => {
+              const thumb = SPORT_THUMBNAILS[w.sport];
+              const thumbFailed = Boolean(failedThumbSports[w.sport]);
+              return (
               <div
                 key={w.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3"
               >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#E6E9ED]">
-                    <span>{getSportLabel(w.sport)}</span>
-                    <span className="text-xs font-normal font-mono-tabular text-[#9BA3AF]">
-                      · {formatCzShortDate(w.date)}
-                    </span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border bg-[#171B1F] flex items-center justify-center ${thumb.borderClass}`}
+                  >
+                    {!thumbFailed ? (
+                      <img
+                        src={thumb.img}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedThumbSports((prev) => ({ ...prev, [w.sport]: true }))
+                        }
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      thumb.icon
+                    )}
                   </div>
-                  <div className="text-xs text-[#9BA3AF]">
-                    {w.durationMin} min · RPE {w.rpe} · {w.au} AU · {getFeelingLabel(w.feeling)}
-                    {w.climbingDetails?.gripType && w.climbingDetails.gripType !== 'mixed'
-                      ? ` · ${getClimbingGripLabel(w.climbingDetails.gripType)}`
-                      : ''}
-                    {w.homeExercises
-                      ?.filter((ex) => ex.supportLevel)
-                      .map((ex) => ` · ${ex.name.split(' (')[0]} (${getSupportLevelLabel(ex.supportLevel)})`)
-                      .join('')}
-                    {w.note ? ` · ${w.note}` : ''}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#E6E9ED]">
+                      <span>{getSportLabel(w.sport)}</span>
+                      <span className="text-xs font-normal font-mono-tabular text-[#9BA3AF]">
+                        · {formatCzShortDate(w.date)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#9BA3AF]">
+                      {w.durationMin} min · RPE {w.rpe} · {w.au} AU · {getFeelingLabel(w.feeling)}
+                      {w.climbingDetails?.gripType && w.climbingDetails.gripType !== 'mixed'
+                        ? ` · ${getClimbingGripLabel(w.climbingDetails.gripType)}`
+                        : ''}
+                      {w.homeExercises
+                        ?.filter((ex) => ex.supportLevel)
+                        .map((ex) => ` · ${ex.name.split(' (')[0]} (${getSupportLevelLabel(ex.supportLevel)})`)
+                        .join('')}
+                      {w.note ? ` · ${w.note}` : ''}
+                    </div>
                   </div>
                 </div>
 
@@ -682,7 +799,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import sportHomeWorkoutImg from '../assets/images/sport_home_mat_1796246279932.jpg';
 import { WorkoutEntry } from '../types/training';
 import {
   computeHomeExerciseProgress,
@@ -28,6 +29,7 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
   const [selectedId, setSelectedId] = useState<string>('');
   const [metricMode, setMetricMode] = useState<ProgressMetricMode>('weight');
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
+  const [bgFailed, setBgFailed] = useState(false);
   const prevExerciseIdRef = useRef<string | null>(null);
 
   const activeSeries = useMemo(() => {
@@ -57,28 +59,44 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
 
   if (!activeSeries) {
     return (
-      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[#E6E9ED]">
-              Progres v domácím cvičení
-            </h2>
-            <p className="text-xs text-[#9BA3AF]">Váhy, opakování a provedení {periodLabel}</p>
+      <section className="relative overflow-hidden rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+        {!bgFailed && (
+          <img
+            src={sportHomeWorkoutImg}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBgFailed(true)}
+            className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-center opacity-20"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0E1113]/95 via-[#0E1113]/85 to-[#0E1113]/75"
+        />
+        <div className="relative z-10 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-[#E6E9ED]">
+                Progres v domácím cvičení
+              </h2>
+              <p className="text-xs text-[#9BA3AF]">Váhy, opakování a provedení {periodLabel}</p>
+            </div>
           </div>
-        </div>
-        <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-[#9BA3AF]">
-            V období {periodLabel} nejsou dokončené série domácího silového tréninku.
-          </p>
-          {periodDays < 90 && (
-            <button
-              type="button"
-              onClick={() => onSwitchPeriod(periodDays < 30 ? 30 : 90)}
-              className="min-h-[38px] shrink-0 rounded-xl bg-[#1E252D] px-3 text-xs font-semibold text-[#A8C7FA] hover:bg-[#27303A]"
-            >
-              Zobrazit {periodDays < 30 ? '30 dní' : '90 dní'}
-            </button>
-          )}
+          <div className="rounded-2xl bg-[#111518]/85 backdrop-blur-sm border border-white/[0.06] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[#9BA3AF]">
+              V období {periodLabel} nejsou dokončené série domácího silového tréninku.
+            </p>
+            {periodDays < 90 && (
+              <button
+                type="button"
+                onClick={() => onSwitchPeriod(periodDays < 30 ? 30 : 90)}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#1E252D] px-3 text-xs font-semibold text-[#A8C7FA] hover:bg-[#27303A]"
+              >
+                Zobrazit {periodDays < 30 ? '30 dní' : '90 dní'}
+              </button>
+            )}
+          </div>
         </div>
       </section>
     );
@@ -176,15 +194,47 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
   const formatMetricVal = (v: number) =>
     metricMode === 'weight' ? `${String(v).replace('.', ',')} kg` : `${v}`;
 
+  const cardTone = trendPositive
+    ? 'border-[#22C55E]/35 bg-[#0D1E16]'
+    : trendNegative
+      ? 'border-[#F59E0B]/35 bg-[#1F170D]'
+      : 'border-white/[0.08] bg-[#14191F]';
+
+  const cardOverlayTint = trendPositive
+    ? 'from-[#0B1B13]/95 via-[#0F261A]/85 to-[#16A34A]/18'
+    : trendNegative
+      ? 'from-[#1B130B]/95 via-[#261A0E]/85 to-[#EA580C]/18'
+      : 'from-[#0E1113]/95 via-[#131922]/88 to-[#3B82F6]/15';
+
   return (
-    <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-4">
+    <section className={`relative overflow-hidden rounded-3xl border p-4 sm:p-5 transition-colors ${cardTone}`}>
+      {!bgFailed && (
+        <img
+          src={sportHomeWorkoutImg}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setBgFailed(true)}
+          className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-[75%_40%] opacity-25"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${cardOverlayTint}`}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E1113]/90 via-transparent to-black/25"
+      />
+
+      <div className="relative z-10 space-y-4">
       {/* Header + 2-mode metric switch */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-[#E6E9ED]">
             Progres v domácím cvičení
           </h2>
-          <p className="text-xs text-[#9BA3AF]">Srovnání {periodLabel}</p>
+          <p className="text-xs text-[#CBD5E1]/80">Srovnání {periodLabel}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06]">
@@ -237,15 +287,23 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
       </div>
 
       {/* Clear Delta Headline ("Aha, za období jsem se zlepšil o tolik a tolik") */}
-      <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div
+        className={`rounded-2xl backdrop-blur-sm border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+          trendPositive
+            ? 'bg-[#0E1F16]/80 border-[#22C55E]/30'
+            : trendNegative
+              ? 'bg-[#21160B]/80 border-[#F59E0B]/30'
+              : 'bg-[#111518]/85 border-white/[0.08]'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
               trendPositive
-                ? 'bg-[#22C55E]/15 text-[#4ADE80]'
+                ? 'bg-[#22C55E]/20 text-[#4ADE80]'
                 : trendNegative
-                  ? 'bg-[#F59E0B]/15 text-[#FBBF24]'
-                  : 'bg-[#A8C7FA]/15 text-[#A8C7FA]'
+                  ? 'bg-[#F59E0B]/20 text-[#FBBF24]'
+                  : 'bg-[#A8C7FA]/20 text-[#A8C7FA]'
             }`}
           >
             {trendPositive ? (
@@ -260,7 +318,7 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
           <div className="min-w-0">
             {!hasComparison ? (
               <>
-                <div className="text-sm font-bold text-[#E6E9ED]">
+                <div className="text-sm sm:text-base font-bold text-[#E6E9ED]">
                   Zatím 1 trénink ({formatCzShortDate(latest.date)})
                 </div>
                 <div className="text-xs text-[#9BA3AF] font-mono-tabular">
@@ -273,7 +331,7 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
               </>
             ) : (
               <>
-                <div className="text-sm font-bold text-[#E6E9ED]">
+                <div className="text-base sm:text-lg font-bold text-[#E6E9ED]">
                   {metricMode === 'weight' ? (
                     activeSeries.deltaWeightKg !== 0 ? (
                       <>
@@ -324,7 +382,7 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
       </div>
 
       {/* Interactive SVG Line & Area Chart */}
-      <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3 space-y-2">
+      <div className="rounded-2xl bg-[#0E1113]/85 backdrop-blur-sm border border-white/[0.07] p-3 space-y-2">
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-40 overflow-visible">
           <defs>
             <linearGradient id="exProgressGrad" x1="0" y1="0" x2="0" y2="1">
@@ -469,6 +527,7 @@ export const ExerciseProgressCard: React.FC<ExerciseProgressCardProps> = ({
             {activePoint.bestSetReps}) · RIR {String(activePoint.avgRir).replace('.', ',')}
           </span>
         </div>
+      </div>
       </div>
     </section>
   );

@@ -16,6 +16,11 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import sportBadmintonImg from '../assets/images/sport_badminton_1796244675307.jpg';
+import sportClimbingImg from '../assets/images/sport_climbing_1796244673766.jpg';
+import sportCyclingImg from '../assets/images/sport_cycling_1796244675214.jpg';
+import sportHomeWorkoutImg from '../assets/images/sport_home_mat_1796246279932.jpg';
+import { SportVectorIcon } from './SportVectorIcon';
 import {
   EXERCISE_LIBRARY,
   MOVEMENT_PATTERN_LABELS,
@@ -76,6 +81,62 @@ const SPORT_DURATION_PRESETS: Record<SportType, number[]> = {
   badminton: [45, 60, 75, 90, 120],
   cycling: [45, 60, 90, 120, 180],
 };
+
+const SPORT_TAB_CARDS: {
+  id: SportType;
+  label: string;
+  image: string;
+  imageClassName: string;
+  cardBorderClass: string;
+  activeButtonClass: string;
+  iconColorClass: string;
+  activeScrimClass: string;
+}[] = [
+  {
+    id: 'home',
+    label: 'Doma',
+    image: sportHomeWorkoutImg,
+    imageClassName: 'object-cover object-[50%_58%]',
+    cardBorderClass: 'border-[#A8C7FA]/28',
+    activeButtonClass:
+      'bg-[#1B2A3E]/88 border-[#A8C7FA] text-white ring-1 ring-[#A8C7FA]/45',
+    iconColorClass: 'text-[#A8C7FA]',
+    activeScrimClass: 'from-[#0E1113]/85 via-[#111822]/62 to-[#1B3352]/28',
+  },
+  {
+    id: 'climbing',
+    label: 'Lezení',
+    image: sportClimbingImg,
+    imageClassName: 'object-cover object-[50%_32%]',
+    cardBorderClass: 'border-[#F59E0B]/28',
+    activeButtonClass:
+      'bg-[#2C1E0B]/88 border-[#F59E0B] text-white ring-1 ring-[#F59E0B]/45',
+    iconColorClass: 'text-[#F59E0B]',
+    activeScrimClass: 'from-[#0E1113]/85 via-[#1C160E]/62 to-[#4D2E08]/28',
+  },
+  {
+    id: 'badminton',
+    label: 'Badminton',
+    image: sportBadmintonImg,
+    imageClassName: 'object-cover object-center',
+    cardBorderClass: 'border-[#34D399]/28',
+    activeButtonClass:
+      'bg-[#0D2920]/88 border-[#34D399] text-white ring-1 ring-[#34D399]/45',
+    iconColorClass: 'text-[#34D399]',
+    activeScrimClass: 'from-[#0E1113]/85 via-[#0F1B17]/62 to-[#0E4030]/28',
+  },
+  {
+    id: 'cycling',
+    label: 'Kolo',
+    image: sportCyclingImg,
+    imageClassName: 'object-cover object-[50%_35%]',
+    cardBorderClass: 'border-[#F472B6]/28',
+    activeButtonClass:
+      'bg-[#2B1222]/88 border-[#F472B6] text-white ring-1 ring-[#F472B6]/45',
+    iconColorClass: 'text-[#F472B6]',
+    activeScrimClass: 'from-[#0E1113]/85 via-[#1B1118]/62 to-[#4C1737]/28',
+  },
+];
 
 function computeSyncedTimestamp(
   selectedDate: string,
@@ -169,6 +230,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     editingWorkout ? editingWorkout.date : draft?.date ?? getTodayDateStr()
   );
   const [showCustomDate, setShowCustomDate] = useState<boolean>(false);
+  const [failedSportImages, setFailedSportImages] = useState<Partial<Record<SportType, boolean>>>({});
   const [durationMin, setDurationMin] = useState<number>(
     sourceWorkout?.durationMin ?? draft?.durationMin ?? settings.defaultSportDurations?.home ?? 35
   );
@@ -744,35 +806,82 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         </div>
       )}
 
-      {/* Sport Selector */}
-      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#111518] p-1 border border-white/[0.06]">
-          {(
-            [
-              { id: 'home', label: 'Doma' },
-              { id: 'climbing', label: 'Lezení' },
-              { id: 'badminton', label: 'Badminton' },
-              { id: 'cycling', label: 'Kolo' },
-            ] as { id: SportType; label: string }[]
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSportChange(item.id)}
-              className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
-                sport === item.id
-                  ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                  : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      {/* Sport Selector with Crisp Vector Icons & Subtle Active Sport Backdrop */}
+      {(() => {
+        const activeSportCard =
+          SPORT_TAB_CARDS.find((item) => item.id === sport) ?? SPORT_TAB_CARDS[0];
+        const backdropFailed = Boolean(failedSportImages[activeSportCard.id]);
+        return (
+          <section
+            className={`relative overflow-hidden rounded-3xl bg-[#15191D] border p-4 sm:p-5 transition-colors ${activeSportCard.cardBorderClass}`}
+          >
+            {!backdropFailed && (
+              <img
+                key={activeSportCard.id}
+                src={activeSportCard.image}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                onError={() =>
+                  setFailedSportImages((prev) => ({
+                    ...prev,
+                    [activeSportCard.id]: true,
+                  }))
+                }
+                className={`pointer-events-none select-none absolute inset-0 h-full w-full opacity-48 transition-opacity duration-300 ${activeSportCard.imageClassName}`}
+              />
+            )}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${activeSportCard.activeScrimClass}`}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E1113]/80 via-[#0E1113]/22 to-[#0E1113]/28"
+            />
+
+            <div className="relative z-10 space-y-4">
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+                role="tablist"
+                aria-label="Výběr aktivity"
+              >
+                {SPORT_TAB_CARDS.map((item) => {
+                  const isActive = sport === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSportChange(item.id)}
+                      className={`group min-h-[82px] sm:min-h-[88px] flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 backdrop-blur-sm transition-all active:scale-[0.98] ${
+                        isActive
+                          ? item.activeButtonClass
+                          : 'bg-[#111518]/65 border-white/[0.1] text-[#E2E8F0] hover:bg-[#171D23]/80 hover:border-white/[0.2] hover:text-white'
+                      }`}
+                    >
+                      <SportVectorIcon
+                        sport={item.id}
+                        className={`w-7 h-7 sm:w-8 sm:h-8 transition-transform duration-150 group-hover:scale-105 ${
+                          isActive ? item.iconColorClass : 'text-[#9BA3AF] group-hover:text-[#E6E9ED]'
+                        }`}
+                      />
+                      <span
+                        className={`text-xs sm:text-sm font-semibold tracking-tight whitespace-nowrap ${
+                          isActive ? 'text-white' : 'text-[#CBD5E1]'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
         {/* Keyboard-free Date Selector */}
         <div className="space-y-2">
-          <span className="block text-xs text-[#9BA3AF]">Datum aktivity</span>
+          <span className="block text-xs font-medium text-[#CBD5E1] drop-shadow-sm">Datum aktivity</span>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -783,7 +892,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors ${
                 date === todayStr && !showCustomDate
                   ? 'bg-[#A8C7FA] text-[#062E6F]'
-                  : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08]'
               }`}
             >
               Dnes
@@ -797,7 +906,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors ${
                 date === yesterdayStr && !showCustomDate
                   ? 'bg-[#A8C7FA] text-[#062E6F]'
-                  : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08]'
               }`}
             >
               Včera
@@ -808,7 +917,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors ${
                 showCustomDate || (date !== todayStr && date !== yesterdayStr)
                   ? 'bg-[#A8C7FA]/25 border border-[#A8C7FA] text-[#A8C7FA]'
-                  : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08]'
               }`}
             >
               Jiný den
@@ -820,7 +929,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl bg-[#111518] border border-white/[0.08] px-3 text-sm font-mono-tabular text-[#E6E9ED]"
+              className="min-h-[44px] w-full rounded-xl bg-[#111518]/88 border border-white/[0.1] px-3 text-sm font-mono-tabular text-[#E6E9ED]"
             />
           )}
         </div>
@@ -844,8 +953,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
 
         {/* RPE 1-10 */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[#CBD5E1] font-medium">Náročnost RPE (1–10)</span>
+          <div className="flex items-center justify-between text-xs drop-shadow-sm">
+            <span className="text-[#E2E8F0] font-medium">Náročnost RPE (1–10)</span>
             <span className="font-mono-tabular font-bold text-[#A8C7FA]">{rpe} / 10</span>
           </div>
           <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
@@ -857,7 +966,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 className={`min-h-[42px] rounded-xl font-mono-tabular text-sm font-semibold transition-colors ${
                   rpe === val
                     ? 'bg-[#A8C7FA] text-[#062E6F]'
-                    : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                    : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08]'
                 }`}
               >
                 {val}
@@ -882,14 +991,17 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-medium transition-colors ${
                 feeling === f.id
                   ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                  : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08]'
               }`}
             >
               {f.label}
             </button>
           ))}
         </div>
-      </section>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Sport-specific details */}
       {sport === 'climbing' && (
@@ -1659,7 +1771,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         <div
           role="region"
           aria-label="Běžící časovač pauzy"
-          className="fixed bottom-[68px] md:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-24px)] max-w-md rounded-2xl bg-[#1A2433]/95 backdrop-blur-md border border-[#A8C7FA]/40 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2"
+          className="fixed bottom-[calc(88px_+_max(28px,env(safe-area-inset-bottom)))] md:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-24px)] max-w-md rounded-2xl bg-[#1A2433]/95 backdrop-blur-md border border-[#A8C7FA]/40 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A8C7FA]/20 text-[#A8C7FA]">

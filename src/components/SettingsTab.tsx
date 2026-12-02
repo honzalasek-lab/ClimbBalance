@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   Download,
@@ -10,6 +11,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import { AI_PROVIDER_OPTIONS, getSafeExternalUrl } from '../data/aiProviders';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_SPORT_COEFFICIENTS,
@@ -19,6 +22,7 @@ import {
   SUPPLEMENT_CATALOG,
 } from '../data/physiology';
 import {
+  AiProviderId,
   AppDataState,
   AppSettings,
   MovementPattern,
@@ -41,6 +45,9 @@ interface SettingsTabProps {
   onOpenScienceModal: () => void;
   onLoadDemoWeek: () => void;
   onResetAllData: () => void;
+  highlightAiSetup?: boolean;
+  onDismissAiSetupHighlight?: () => void;
+  onOpenAiConsultAfterSetup?: () => void;
 }
 
 const PATTERNS: MovementPattern[] = ['push', 'pull', 'legs', 'core', 'hang', 'grip'];
@@ -53,6 +60,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onOpenScienceModal,
   onLoadDemoWeek,
   onResetAllData,
+  highlightAiSetup = false,
+  onDismissAiSetupHighlight,
+  onOpenAiConsultAfterSetup,
 }) => {
   const { settings } = state;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -173,6 +183,153 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           {statusMessage}
         </div>
       )}
+
+      <PWAInstallButton variant="card" />
+
+      {/* AI Assistant Configuration */}
+      <section
+        id="ai-provider-settings"
+        className={`rounded-3xl border p-5 space-y-4 transition-all ${
+          highlightAiSetup
+            ? 'bg-[#172130] border-[#A8C7FA]/65 ring-2 ring-[#A8C7FA]/30'
+            : 'bg-[#171B1F] border-white/[0.07]'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A8C7FA]/15 text-[#A8C7FA]">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-[#E6E9ED]">
+                Konzultace s AI – volba asistenta
+              </h2>
+              <p className="text-xs text-[#9BA3AF]">
+                Vyber jednou, jakou AI chceš používat. Tlačítko „Konzultace s AI“ pak rovnou otevře
+                jen tuto zvolenou AI.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {highlightAiSetup && (
+          <div className="rounded-2xl bg-[#0E1622] border border-[#A8C7FA]/35 px-3.5 py-2.5 text-xs text-[#CBD5E1]">
+            Nejprve si vyber svého asistenta níže — nastavení se uloží a příště se na něj aplikace
+            už nebude ptát.
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {AI_PROVIDER_OPTIONS.map((provider) => {
+            const active =
+              Boolean(settings.aiConfigured) &&
+              (settings.preferredAiProvider ?? 'builtin_gemini') === provider.id;
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('tap', settings.hapticsEnabled);
+                  onUpdateSettings({
+                    ...settings,
+                    preferredAiProvider: provider.id as AiProviderId,
+                    aiConfigured: true,
+                  });
+                }}
+                className={`min-h-[64px] flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  active
+                    ? 'bg-[#1D2B3E] border-[#A8C7FA] text-[#E6E9ED]'
+                    : 'bg-[#111518] border-white/[0.06] text-[#CBD5E1] hover:border-white/[0.16]'
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-sm font-semibold text-[#E6E9ED]">{provider.label}</div>
+                  <p className="text-[11px] text-[#9BA3AF] leading-snug">{provider.description}</p>
+                </div>
+                <div
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                    active
+                      ? 'bg-[#A8C7FA] border-[#A8C7FA] text-[#062E6F]'
+                      : 'border-white/25'
+                  }`}
+                >
+                  {active && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {settings.preferredAiProvider === 'custom' && (
+          <div className="rounded-2xl bg-[#111518] border border-white/[0.08] p-3.5 space-y-2.5">
+            <div className="text-xs font-medium text-[#CBD5E1]">Nastavení vlastní AI</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={settings.customAiName ?? ''}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    aiConfigured: true,
+                    customAiName: e.target.value,
+                  })
+                }
+                placeholder="Název (např. Le Chat, Grok)"
+                className="min-h-[42px] rounded-xl bg-[#0E1113] border border-white/[0.08] px-3 text-xs text-[#E6E9ED] placeholder:text-[#64748B]"
+              />
+              <input
+                type="url"
+                value={settings.customAiUrl ?? ''}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    aiConfigured: true,
+                    customAiUrl: e.target.value,
+                  })
+                }
+                placeholder="https://chat.mistral.ai"
+                className="min-h-[42px] rounded-xl bg-[#0E1113] border border-white/[0.08] px-3 text-xs text-[#E6E9ED] placeholder:text-[#64748B]"
+              />
+            </div>
+            {settings.customAiUrl && !getSafeExternalUrl(settings.customAiUrl) && (
+              <p className="text-[11px] text-[#FDBA74]">Zadej platnou webovou adresu (https://…).</p>
+            )}
+          </div>
+        )}
+
+        {(highlightAiSetup || settings.aiConfigured) && onOpenAiConsultAfterSetup && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {highlightAiSetup && onDismissAiSetupHighlight ? (
+              <button
+                type="button"
+                onClick={onDismissAiSetupHighlight}
+                className="min-h-[40px] rounded-xl px-3 text-xs text-[#9BA3AF] hover:text-[#E6E9ED]"
+              >
+                Zůstat v nastavení
+              </button>
+            ) : (
+              <span className="text-[11px] text-[#9BA3AF]">
+                {settings.aiConfigured
+                  ? 'Nastavení uloženo — tlačítko Konzultace s AI ho rovnou použije.'
+                  : ''}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={
+                !settings.aiConfigured ||
+                (settings.preferredAiProvider === 'custom' &&
+                  !getSafeExternalUrl(settings.customAiUrl))
+              }
+              onClick={onOpenAiConsultAfterSetup}
+              className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#A8C7FA] px-4 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB] disabled:opacity-40 transition-colors"
+            >
+              <Sparkles className="w-4 h-4" />
+              Otevřít konzultaci s AI
+            </button>
+          </div>
+        )}
+      </section>
 
       {/* Baseline Defaults (Sleep, Morning Fatigue, Body Weight, Timer) */}
       <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-5 space-y-5">

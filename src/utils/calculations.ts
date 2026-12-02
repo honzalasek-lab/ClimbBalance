@@ -902,7 +902,16 @@ export function computeRecoverySummary(
       .map((j) => j.name.toLowerCase());
     summaryText = `Ranní check-in eviduje bolest (${painfulNames.join(', ') || 'vybraná oblast'}). Doporučení je záměrně konzervativní.`;
     recommendations.push('Při bolesti danou oblast nezatěžuj – zvol alternativní pohyb bez provokace bolesti.');
-  } else if (gripLevel === 'high' || legsLevel === 'high' || sysLevel === 'high') {
+  } else if (
+    (sysLevel === 'high' && (gripLevel === 'high' || legsLevel === 'high')) ||
+    (gripLevel === 'high' && legsLevel === 'high')
+  ) {
+    overallLevel = 'conservative';
+    headline = 'Doporučena pauza a regenerace';
+    summaryText =
+      'Souběh vysoké zátěže ve více oblastech nebo výrazné celkové únavy ukazuje na vhodnost dne volna.';
+    recommendations.push('Dej si dnes lehkou procházku, mobilitu nebo plný odpočinek bez intenzivního tréninku.');
+  } else if (anySensitive || gripLevel === 'high' || legsLevel === 'high' || sysLevel === 'high') {
     overallLevel = 'caution';
     if (gripLevel === 'high' && legsLevel !== 'high') {
       headline = 'Zohledni nedávnou zátěž úchopu a šlach';
@@ -917,11 +926,21 @@ export function computeRecoverySummary(
       summaryText =
         'Kombinace čerstvé zátěže, spánku nebo subjektivní únavy ukazuje na vhodnost lehčího kompenzačního dne.';
     }
-  } else if (anySensitive || gripLevel === 'moderate' || legsLevel === 'moderate') {
-    overallLevel = 'caution';
-    headline = 'Plný trénink s ohledem na lokální únavu';
-    summaryText =
-      'Čerstvá zátěž v okně 48 h nebo mírná citlivost vyžaduje pečlivé rozcvičení a rozumné dávkování intenzity.';
+  } else if (gripLevel === 'moderate' || legsLevel === 'moderate' || sysLevel === 'moderate') {
+    overallLevel = 'active';
+    if (gripLevel === 'moderate' && legsLevel === 'low') {
+      headline = 'Normální zátěž · nohy jsou volné';
+      summaryText =
+        'Úchop nese běžnou pracovní zátěž ze včerejška, bez bolesti či citlivosti. Ideální prostor pro nohy, kolo nebo technické lezení.';
+    } else if (legsLevel === 'moderate' && gripLevel === 'low') {
+      headline = 'Normální zátěž · úchop je čerstvý';
+      summaryText =
+        'Nohy mají za sebou běžnou zátěž, vršek těla a prsty jsou odpočaté. Na lezení nebo domácí tah/tlak jsi připraven.';
+    } else {
+      headline = 'Běžná tréninková zátěž';
+      summaryText =
+        'Tělo je v běžném pracovním rytmu bez známek přetížení. Důkladně se rozcvič a drž rozumnou rezervu (RIR 1–2).';
+    }
   }
 
   if (gripLevel !== 'low' && !anyPain) {
@@ -1327,6 +1346,59 @@ export function generateAiExportSummary(state: AppDataState, periodDays: number)
   return lines.join('\n');
 }
 
+export function generateCompactAiPrompt(state: AppDataState, question?: string): string {
+  const now = Date.now();
+  const workouts7d = getRollingWorkouts(state.workouts, 7, now);
+  const muscleStats = computeAllMuscleStats(state, 7, now);
+  const jointStats = computeAllJointStats(state, now);
+  const recovery = computeRecoverySummary(state, now);
+
+  const totalMin7d = workouts7d.reduce((a, w) => a + w.durationMin, 0);
+  const totalAu7d = workouts7d.reduce((a, w) => a + w.au, 0);
+  const avgRpe7d =
+    workouts7d.length > 0
+      ? (workouts7d.reduce((a, w) => a + w.rpe, 0) / workouts7d.length).toFixed(1)
+      : '—';
+
+  const topMuscles = Object.values(muscleStats)
+    .filter((m) => m.weightedVolume7d > 0)
+    .sort((a, b) => b.weightedVolume7d - a.weightedVolume7d)
+    .slice(0, 6)
+    .map((m) => `${m.name}: ${m.weightedVolume7d} (48h:${m.weightedVolume48h})`)
+    .join(', ');
+
+  const jointsSummary = Object.values(jointStats)
+    .filter((j) => j.recentLoad48h > 0 || j.checkInStatus !== 'unknown')
+    .map((j) => `${j.name}:${j.checkInStatus}/${j.recentLoad48h}`)
+    .join(', ');
+
+  const recentWorkouts = [...state.workouts]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 5)
+    .map((w) => `${w.date} ${getSportLabel(w.sport)} ${w.durationMin}m RPE${w.rpe}`)
+    .join('; ');
+
+  const q = question?.trim();
+  const ask = q
+    ? `Dotaz: ${q}`
+    : 'Prosím zhodnoť mou aktuální zátěž, únavu/šlachy a navrhni dnešní trénink.';
+
+  const lines = [
+    ask,
+    '',
+    `Kontext (Trénink & Rovnováha, ${getTodayDateStr(now)}):`,
+    `- Připravenost: ${recovery.headline}`,
+    `- Úchop: ${recovery.gripAndForearms.label} | Nohy: ${recovery.legsAndRebounds.label} | Únava: ${recovery.neuromuscularAndSystemic.label}`,
+    `- Spánek 7d: ${recovery.neuromuscularAndSystemic.avgSleep7d ?? '—'} h | Dnešní check-in: ${recovery.hasTodayCheckIn ? 'ano' : 'ne'}`,
+    `- Posledních 7 dní: ${workouts7d.length} tréninků, ${(totalMin7d / 60).toFixed(1)} h, ${totalAu7d} AU, RPE ${avgRpe7d}`,
+    topMuscles ? `- Nejzatíženější svaly (7d): ${topMuscles}` : '',
+    jointsSummary ? `- Klouby/šlachy (stav/48h): ${jointsSummary}` : '',
+    recentWorkouts ? `- Poslední tréninky: ${recentWorkouts}` : '- Zatím žádné tréninky',
+  ].filter(Boolean);
+
+  return lines.join('\n').slice(0, 1450);
+}
+
 export interface LoadAppStateResult {
   state: AppDataState;
   recoveredFromCorruption: boolean;
@@ -1642,6 +1714,25 @@ export function sanitizeAndMigrateState(raw: unknown): AppDataState {
       ...DEFAULT_SETTINGS.customSportCoefficients,
       ...(rawSettings.customSportCoefficients || {}),
     },
+    preferredAiProvider:
+      rawSettings.preferredAiProvider === 'builtin_gemini' ||
+      rawSettings.preferredAiProvider === 'gemini_web' ||
+      rawSettings.preferredAiProvider === 'chatgpt' ||
+      rawSettings.preferredAiProvider === 'claude' ||
+      rawSettings.preferredAiProvider === 'perplexity' ||
+      rawSettings.preferredAiProvider === 'copilot' ||
+      rawSettings.preferredAiProvider === 'custom'
+        ? rawSettings.preferredAiProvider
+        : DEFAULT_SETTINGS.preferredAiProvider,
+    aiConfigured: Boolean(rawSettings.aiConfigured),
+    customAiName:
+      typeof rawSettings.customAiName === 'string' && rawSettings.customAiName.trim().length > 0
+        ? rawSettings.customAiName.trim().slice(0, 40)
+        : DEFAULT_SETTINGS.customAiName,
+    customAiUrl:
+      typeof rawSettings.customAiUrl === 'string'
+        ? rawSettings.customAiUrl.trim().slice(0, 300)
+        : DEFAULT_SETTINGS.customAiUrl,
   };
 
   return {

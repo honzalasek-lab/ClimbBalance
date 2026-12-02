@@ -1,9 +1,10 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -67,6 +68,7 @@ function isRateLimited(ip: string): boolean {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
 
@@ -138,13 +140,44 @@ async function startServer() {
         trainingContext || 'Uživatel zatím nemá uložené žádné záznamy.',
       ].join('\n');
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction,
-        },
-      });
+      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+      let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+      let lastError: unknown = null;
+
+      for (const modelName of modelsToTry) {
+        try {
+          response = await ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              systemInstruction,
+              ...(modelName === 'gemini-4-hydrogen'
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
+            },
+          });
+          if (response.text?.trim()) {
+            break;
+          }
+        } catch (err) {
+          lastError = err;
+          const errStatus =
+            typeof err === 'object' &&
+            err !== null &&
+            'status' in err &&
+            typeof (err as { status?: number }).status === 'number'
+              ? (err as { status: number }).status
+              : 500;
+          // Only fall back on transient overload / model-not-found errors; stop immediately on auth errors
+          if (errStatus === 400 || errStatus === 401 || errStatus === 403) {
+            throw err;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastError ?? new Error('Nepodařilo se získat odpověď z Gemini.');
+      }
 
       const reply = response.text?.trim();
       if (!reply) {
@@ -162,17 +195,39 @@ async function startServer() {
         typeof (err as { status?: number }).status === 'number'
           ? (err as { status: number }).status
           : 500;
+      const errMsg = err instanceof Error ? err.message : '';
 
       if (!process.env.GEMINI_API_KEY) {
-        res.status(503).json({ error: 'Služba Gemini není na serveru aktuálně dostupná.' });
+        res.status(503).json({
+          error: 'API klíč pro Gemini není na serveru nastaven (zkontroluj Settings > Secrets).',
+        });
+        return;
+      }
+      if (
+        status === 401 ||
+        status === 403 ||
+        errMsg.includes('API_KEY_INVALID') ||
+        errMsg.includes('PERMISSION_DENIED')
+      ) {
+        res.status(403).json({
+          error: 'Neplatný nebo nedostatečně oprávněný API klíč Gemini. Zkontroluj Settings > Secrets.',
+        });
         return;
       }
       if (status === 429) {
-        res.status(429).json({ error: 'Služba Gemini je dočasně přetížená. Zkus to za chvíli.' });
+        res.status(429).json({
+          error: 'Služba Gemini je dočasně přetížená (limit dotazů). Zkus to za chvíli nebo použij externí AI níže.',
+        });
+        return;
+      }
+      if (status === 503) {
+        res.status(503).json({
+          error: 'Model Gemini je momentálně dočasně přetížený. Zkus to prosím za chvilku nebo vyber jinou AI v horní liště.',
+        });
         return;
       }
       res.status(status >= 400 && status < 600 ? status : 502).json({
-        error: 'Nepodařilo se zpracovat dotaz v Gemini. Zkus to prosím znovu.',
+        error: 'Nepodařilo se zpracovat dotaz v Gemini. Zkus to prosím znovu nebo vyber jinou AI v horní liště.',
       });
     }
   });
@@ -180,7 +235,11 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -197,7 +256,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
   });
 }

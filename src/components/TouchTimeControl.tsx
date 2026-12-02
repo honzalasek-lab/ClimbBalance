@@ -120,11 +120,11 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs sm:text-sm font-medium text-[#CBD5E1]">{label}</span>
+      <div className="flex items-center justify-between gap-2 drop-shadow-sm">
+        <span className="text-xs sm:text-sm font-medium text-[#E2E8F0]">{label}</span>
         <div className="flex items-center gap-2">
           {subtitle && (
-            <span className="font-mono-tabular text-xs text-[#9BA3AF]">{subtitle}</span>
+            <span className="font-mono-tabular text-xs text-[#CBD5E1]">{subtitle}</span>
           )}
           <span className="font-mono-tabular text-sm sm:text-base font-bold text-[#A8C7FA]">
             {displayText}
@@ -133,7 +133,7 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
       </div>
 
       {/* Stepper + Pointer-Captured Touch Slider (0.5 step + cvak-cvak detent) */}
-      <div className="flex items-center gap-3 rounded-2xl bg-[#111518] border border-white/[0.07] px-2.5 py-2">
+      <div className="flex items-center gap-3 rounded-2xl bg-[#111518]/80 backdrop-blur-xs border border-white/[0.08] px-2.5 py-2">
         <button
           type="button"
           onClick={() => {
@@ -208,7 +208,7 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
               className={`min-h-[36px] flex-1 min-w-[46px] rounded-xl px-2 font-mono-tabular text-xs font-semibold transition-colors ${
                 active
                   ? 'bg-[#A8C7FA] text-[#062E6F]'
-                  : 'bg-[#111518] text-[#9BA3AF] border border-white/[0.06] hover:text-[#E6E9ED]'
+                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08] hover:text-[#E6E9ED]'
               }`}
             >
               {formatPreset ? formatPreset(p) : `${String(p).replace('.', ',')} ${unit}`}

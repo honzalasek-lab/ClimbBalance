@@ -79,8 +79,10 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
             recovery.overallLevel === 'conservative'
               ? 'bg-[#2A1B1C] border-[#EF4444]/35'
               : recovery.overallLevel === 'caution'
-                ? 'bg-[#282114] border-[#F59E0B]/35'
-                : 'bg-[#14251C] border-[#22C55E]/30'
+                ? 'bg-[#281B0E] border-[#F97316]/35'
+                : recovery.overallLevel === 'active'
+                  ? 'bg-[#1A2809] border-[#84CC16]/35'
+                  : 'bg-[#0F2517] border-[#16A34A]/35'
           }`}
         >
           <div className="text-xs font-semibold text-[#CBD5E1]">Aktuální doporučení</div>
