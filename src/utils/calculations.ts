@@ -1,0 +1,1887 @@
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_SPORT_COEFFICIENTS,
+  EXERCISE_LIBRARY,
+  JOINT_TENDON_META,
+  MUSCLE_META,
+  SYMPTOM_AREA_LABELS,
+  createInitialEmptyState,
+} from '../data/physiology';
+import {
+  AffectedAreaEntry,
+  AppDataState,
+  AppSettings,
+  BodyPartSymptomArea,
+  ClimbingGripType,
+  DailySupplements,
+  ExerciseSet,
+  FeelingState,
+  HomeExerciseLog,
+  JointTendonId,
+  JointTendonStats,
+  MorningCheckIn,
+  MorningStatus,
+  MovementPattern,
+  MuscleGroupId,
+  MuscleStats,
+  RecoverySummary,
+  RirValue,
+  SportType,
+  StretchingRecommendation,
+  StretchingTip,
+  SupplementKey,
+  SupportLevel,
+  WeeklyAuTrend,
+  WorkoutEntry,
+} from '../types/training';
+
+export const STORAGE_KEY = 'trenink_rovnovaha_v3';
+export const CORRUPTED_BACKUP_KEY = 'trenink_rovnovaha_v3_corrupted_backup';
+export const WORKOUT_DRAFT_KEY = 'trenink_rovnovaha_workout_draft_v1';
+const LEGACY_KEYS = ['trenink_rovnovaha_v2', 'trenink_rovnovaha_v1', 'training_balance_data'];
+
+export function getDateStrFromMs(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getTodayDateStr(nowMs: number = Date.now()): string {
+  return getDateStrFromMs(nowMs);
+}
+
+export function getYesterdayDateStr(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  d.setDate(d.getDate() - 1);
+  return getDateStrFromMs(d.getTime());
+}
+
+export function formatCzDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${Number(parts[2])}.${Number(parts[1])}.${parts[0]}`;
+}
+
+export function formatCzShortDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${Number(parts[2])}.${Number(parts[1])}.`;
+}
+
+export function formatRelativeHours(hours: number | null): string {
+  if (hours === null) return 'Zatím bez záznamu';
+  if (hours < 1) return 'Před méně než hodinou';
+  if (hours < 24) return `Před ${Math.round(hours)} h`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Před 1 dnem';
+  if (days < 5) return `Před ${days} dny`;
+  return `Před ${days} dny`;
+}
+
+export function getSportLabel(sport: SportType): string {
+  switch (sport) {
+    case 'climbing':
+      return 'Lezení';
+    case 'badminton':
+      return 'Badminton';
+    case 'home':
+      return 'Domácí silový trénink';
+    case 'cycling':
+      return 'Kolo';
+  }
+}
+
+export function getFeelingLabel(feeling: WorkoutEntry['feeling']): string {
+  switch (feeling) {
+    case 'fresh':
+      return 'Svěží';
+    case 'normal':
+      return 'Normální';
+    case 'exhausted':
+      return 'Vyčerpaný';
+  }
+}
+
+export function getSupportLevelLabel(level?: SupportLevel): string {
+  switch (level) {
+    case 'assisted':
+      return 'S oporou';
+    case 'light_support':
+      return 'Lehká opora';
+    case 'unassisted':
+      return 'Bez opory';
+    default:
+      return 'Bez opory';
+  }
+}
+
+export function getClimbingGripLabel(grip?: ClimbingGripType): string {
+  switch (grip) {
+    case 'crimps':
+      return 'Lišty';
+    case 'slopers':
+      return 'Obliny';
+    case 'jugs':
+      return 'Madla';
+    case 'mixed':
+    default:
+      return 'Mix';
+  }
+}
+
+export function getEffectiveExerciseCoefficients(
+  exerciseId: string,
+  settings: AppSettings
+): Partial<Record<MuscleGroupId, number>> {
+  const def = EXERCISE_LIBRARY.find((e) => e.id === exerciseId);
+  const base = def ? def.muscleCoefficients : {};
+  const override = settings.customExerciseCoefficients?.[exerciseId] || {};
+  return { ...base, ...override };
+}
+
+export function getEffectiveSportCoefficients(
+  sport: SportType,
+  settings: AppSettings
+): Partial<Record<MuscleGroupId, number>> {
+  const base = DEFAULT_SPORT_COEFFICIENTS[sport].muscleCoefficients;
+  const override = settings.customSportCoefficients?.[sport] || {};
+  return { ...base, ...override };
+}
+
+export interface WorkoutMuscleContribution {
+  muscles: Partial<
+    Record<
+      MuscleGroupId,
+      {
+        directSets: number;
+        indirectSets: number;
+        weightedSets: number;
+      }
+    >
+  >;
+  tendons: Partial<Record<JointTendonId, number>>;
+}
+
+export function computeWorkoutContribution(
+  workout: WorkoutEntry,
+  settings: AppSettings
+): WorkoutMuscleContribution {
+  const muscles: WorkoutMuscleContribution['muscles'] = {};
+  const tendons: WorkoutMuscleContribution['tendons'] = {};
+
+  const addMuscle = (
+    mId: MuscleGroupId,
+    coeff: number,
+    setsCount: number,
+    loadFactor: number = 1
+  ) => {
+    if (coeff <= 0 || setsCount <= 0) return;
+    if (!muscles[mId]) {
+      muscles[mId] = { directSets: 0, indirectSets: 0, weightedSets: 0 };
+    }
+    const isDirect = coeff >= 0.85;
+    if (isDirect) {
+      muscles[mId]!.directSets += setsCount;
+    } else {
+      muscles[mId]!.indirectSets += setsCount;
+    }
+    muscles[mId]!.weightedSets += setsCount * coeff * loadFactor;
+  };
+
+  const addTendon = (tId: JointTendonId, stressAmount: number) => {
+    if (stressAmount <= 0) return;
+    tendons[tId] = (tendons[tId] || 0) + stressAmount;
+  };
+
+  if (workout.sport === 'home') {
+    const exercises = workout.homeExercises || [];
+    for (const ex of exercises) {
+      const completedSets = ex.sets.filter((s) => s.completed);
+      if (completedSets.length === 0) continue;
+
+      const coeffs = getEffectiveExerciseCoefficients(ex.exerciseId, settings);
+      const exDef = EXERCISE_LIBRARY.find((e) => e.id === ex.exerciseId);
+
+      // RIR proximity context: RIR 0-3 counts 1.0, higher effort or added load subtly affects tendon stress
+      const avgRir =
+        completedSets.reduce((acc, s) => acc + s.rir, 0) / completedSets.length;
+      const intensityMultiplier = avgRir <= 1 ? 1.15 : 1.0;
+      const supportFactor =
+        ex.supportLevel === 'assisted'
+          ? 0.78
+          : ex.supportLevel === 'light_support'
+            ? 0.9
+            : 1.0;
+
+      for (const [mKey, coeff] of Object.entries(coeffs)) {
+        if (typeof coeff === 'number') {
+          addMuscle(mKey as MuscleGroupId, coeff, completedSets.length, supportFactor);
+        }
+      }
+
+      if (exDef) {
+        for (const [tKey, tVal] of Object.entries(exDef.tendonStress)) {
+          if (typeof tVal === 'number') {
+            addTendon(
+              tKey as JointTendonId,
+              tVal * completedSets.length * 4 * intensityMultiplier * supportFactor
+            );
+          }
+        }
+      }
+    }
+    return { muscles, tendons };
+  }
+
+  // Sport-specific non-home models
+  const baseProfile = DEFAULT_SPORT_COEFFICIENTS[workout.sport];
+  const coeffs = { ...getEffectiveSportCoefficients(workout.sport, settings) };
+  const tendonMap = { ...baseProfile.tendonStress };
+
+  const hours = Math.max(0.15, workout.durationMin / 60);
+  const rpeFactor = 0.45 + (workout.rpe / 10) * 0.85; // RPE 5 -> 0.875, RPE 8 -> 1.13, RPE 10 -> 1.30
+  let totalEquivalentSets = hours * baseProfile.baseSetsPer60Min * rpeFactor;
+
+  if (workout.sport === 'climbing' && workout.climbingDetails) {
+    const cd = workout.climbingDetails;
+    if (cd.wallAngle === 'overhang') {
+      coeffs.lats = Math.min(1, (coeffs.lats || 0.9) * 1.15);
+      coeffs.core = Math.min(1, (coeffs.core || 0.6) * 1.25);
+      coeffs.quads = (coeffs.quads || 0.3) * 0.7;
+    } else if (cd.wallAngle === 'slab') {
+      coeffs.quads = Math.min(1, (coeffs.quads || 0.3) * 1.5);
+      coeffs.calves = Math.min(1, (coeffs.calves || 0.3) * 1.6);
+      coeffs.lats = (coeffs.lats || 0.9) * 0.65;
+    }
+
+    if (cd.style === 'boulder' || cd.intensity === 'power') {
+      totalEquivalentSets *= 1.12;
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.25;
+      tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.15;
+    } else if (cd.style === 'hangboard') {
+      totalEquivalentSets *= 0.8;
+      coeffs.quads = 0;
+      coeffs.calves = 0;
+      tendonMap.fingers = 1.4;
+    }
+
+    if (cd.gripType === 'crimps') {
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.3;
+      tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.1;
+      coeffs.forearms = Math.min(1, (coeffs.forearms || 1.0) * 1.1);
+    } else if (cd.gripType === 'slopers') {
+      tendonMap.wrists = (tendonMap.wrists || 0.5) * 1.25;
+      tendonMap.shoulders = (tendonMap.shoulders || 0.5) * 1.15;
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.9;
+    } else if (cd.gripType === 'jugs') {
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.72;
+      tendonMap.elbows = (tendonMap.elbows || 0.65) * 0.85;
+    }
+  } else if (workout.sport === 'badminton' && workout.badmintonDetails) {
+    const bd = workout.badmintonDetails;
+    const setsBoost = bd.setsCount ? Math.min(1.25, Math.max(0.8, bd.setsCount / 3)) : 1;
+    totalEquivalentSets *= setsBoost;
+
+    if (bd.matchType === 'singles') {
+      coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.15);
+      coeffs.calves = Math.min(1, (coeffs.calves || 0.85) * 1.15);
+      coeffs.glutes = Math.min(1, (coeffs.glutes || 0.75) * 1.15);
+      tendonMap.achilles = (tendonMap.achilles || 0.9) * 1.2;
+      tendonMap.knees = (tendonMap.knees || 0.75) * 1.15;
+    } else if (bd.matchType === 'doubles') {
+      coeffs.quads = (coeffs.quads || 1.0) * 0.85;
+      coeffs.forearms = Math.min(1, (coeffs.forearms || 0.55) * 1.15);
+      tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.15;
+    }
+  } else if (workout.sport === 'cycling' && workout.cyclingDetails) {
+    const cy = workout.cyclingDetails;
+    const distanceFactor = cy.distanceKm > 0 ? Math.min(1.35, Math.max(0.75, cy.distanceKm / (hours * 24))) : 1;
+    totalEquivalentSets *= distanceFactor;
+
+    if (cy.terrain === 'hills') {
+      coeffs.glutes = Math.min(1, (coeffs.glutes || 0.65) * 1.3);
+      coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.15);
+      coeffs.calves = Math.min(1, (coeffs.calves || 0.45) * 1.2);
+      tendonMap.knees = (tendonMap.knees || 0.45) * 1.25;
+    }
+    if (cy.intensity === 'intervals') {
+      totalEquivalentSets *= 1.15;
+    }
+  }
+
+  for (const [mKey, coeff] of Object.entries(coeffs)) {
+    if (typeof coeff === 'number' && coeff > 0) {
+      addMuscle(mKey as MuscleGroupId, coeff, Math.max(1, Math.round(totalEquivalentSets)));
+    }
+  }
+
+  for (const [tKey, tVal] of Object.entries(tendonMap)) {
+    if (typeof tVal === 'number' && tVal > 0) {
+      addTendon(tKey as JointTendonId, tVal * hours * rpeFactor * 28);
+    }
+  }
+
+  return { muscles, tendons };
+}
+
+export function getRollingWorkouts(
+  workouts: WorkoutEntry[],
+  windowDays: number,
+  nowMs: number = Date.now()
+): WorkoutEntry[] {
+  const cutoff = nowMs - windowDays * 24 * 3600 * 1000;
+  return workouts
+    .filter((w) => w.timestamp >= cutoff && w.timestamp <= nowMs + 6 * 3600 * 1000)
+    .sort((a, b) => b.timestamp - a.timestamp);
+}
+
+export function computeAllMuscleStats(
+  state: AppDataState,
+  periodDays: number = 7,
+  nowMs: number = Date.now()
+): Record<MuscleGroupId, MuscleStats> {
+  const cutoff48h = nowMs - 48 * 3600 * 1000;
+  const cutoff7d = nowMs - 7 * 24 * 3600 * 1000;
+  const cutoffPeriod = nowMs - periodDays * 24 * 3600 * 1000;
+
+  const latestCheckIn = getLatestCheckIn(state.checkIns);
+  const recentCheckInCutoff = nowMs - 48 * 3600 * 1000;
+  const activeCheckIn =
+    latestCheckIn && latestCheckIn.timestamp >= recentCheckInCutoff ? latestCheckIn : null;
+
+  const result = {} as Record<MuscleGroupId, MuscleStats>;
+
+  const sortedWorkouts = [...state.workouts].sort((a, b) => b.timestamp - a.timestamp);
+
+  for (const mId of Object.keys(MUSCLE_META) as MuscleGroupId[]) {
+    const meta = MUSCLE_META[mId];
+    let directSets7d = 0;
+    let indirectSets7d = 0;
+    let weightedVolume7d = 0;
+    let directSets48h = 0;
+    let indirectSets48h = 0;
+    let weightedVolume48h = 0;
+    let directSetsPeriod = 0;
+    let indirectSetsPeriod = 0;
+    let weightedVolumePeriod = 0;
+    const sportBreakdown7d: Record<SportType, number> = {
+      home: 0,
+      climbing: 0,
+      badminton: 0,
+      cycling: 0,
+    };
+    const sportBreakdownPeriod: Record<SportType, number> = {
+      home: 0,
+      climbing: 0,
+      badminton: 0,
+      cycling: 0,
+    };
+    let lastLoadedTimestamp: number | null = null;
+    const historyEvents: MuscleStats['historyEvents'] = [];
+
+    for (const w of sortedWorkouts) {
+      const contrib = computeWorkoutContribution(w, state.settings);
+      const mContrib = contrib.muscles[mId];
+      if (!mContrib || mContrib.weightedSets <= 0) continue;
+
+      if (lastLoadedTimestamp === null || w.timestamp > lastLoadedTimestamp) {
+        lastLoadedTimestamp = w.timestamp;
+      }
+
+      if (w.timestamp >= cutoff7d) {
+        directSets7d += mContrib.directSets;
+        indirectSets7d += mContrib.indirectSets;
+        weightedVolume7d += mContrib.weightedSets;
+        sportBreakdown7d[w.sport] += mContrib.weightedSets;
+      }
+
+      if (w.timestamp >= cutoff48h) {
+        directSets48h += mContrib.directSets;
+        indirectSets48h += mContrib.indirectSets;
+        weightedVolume48h += mContrib.weightedSets;
+      }
+
+      if (w.timestamp >= cutoffPeriod) {
+        directSetsPeriod += mContrib.directSets;
+        indirectSetsPeriod += mContrib.indirectSets;
+        weightedVolumePeriod += mContrib.weightedSets;
+        sportBreakdownPeriod[w.sport] += mContrib.weightedSets;
+      }
+
+      historyEvents.push({
+        workoutId: w.id,
+        date: w.date,
+        timestamp: w.timestamp,
+        sport: w.sport,
+        weightedSets: Number(mContrib.weightedSets.toFixed(1)),
+        directSets: mContrib.directSets,
+        indirectSets: mContrib.indirectSets,
+        rpe: w.rpe,
+      });
+    }
+
+    const hoursSinceLastLoad =
+      lastLoadedTimestamp !== null ? (nowMs - lastLoadedTimestamp) / (3600 * 1000) : null;
+
+    // Weekly-equivalent 4-tier volume zones (< 4 low, 4-8.9 moderate, 9-13.9 elevated, >= 14 high)
+    const periodWeeks = Math.max(1, periodDays / 7);
+    const weeklyEquivalentVolume = weightedVolumePeriod / periodWeeks;
+    let volumeZone: MuscleStats['volumeZone'] = 'low';
+    if (weeklyEquivalentVolume >= 14) {
+      volumeZone = 'high';
+    } else if (weeklyEquivalentVolume >= 9) {
+      volumeZone = 'elevated';
+    } else if (weeklyEquivalentVolume >= 4) {
+      volumeZone = 'moderate';
+    }
+
+    const relatedSymptoms: AffectedAreaEntry[] = activeCheckIn
+      ? activeCheckIn.affectedAreas.filter((a) => meta.relatedAreas.includes(a.area))
+      : [];
+
+    const hasPainNearby = relatedSymptoms.some((s) => s.severity === 'pain');
+    const hasSensitivityNearby = relatedSymptoms.some((s) => s.severity === 'sensitive');
+
+    // 48h 4-tier fresh fatigue zone
+    let fatigue48hZone: MuscleStats['fatigue48hZone'] = 'fresh';
+    if (weightedVolume48h >= 7.5 || hasPainNearby) {
+      fatigue48hZone = 'high';
+    } else if (weightedVolume48h >= 4.5 || hasSensitivityNearby) {
+      fatigue48hZone = 'moderate';
+    } else if (weightedVolume48h >= 1.5) {
+      fatigue48hZone = 'light';
+    }
+
+    let orientationRecoveryLabel = 'Bez významné nedávné zátěže';
+    let recommendation = 'Partie je z hlediska poslední zátěže připravena na běžný trénink.';
+
+    if (hasPainNearby) {
+      orientationRecoveryLabel = 'Hlášena bolest v související oblasti';
+      recommendation =
+        'Ranní check-in eviduje bolest v blízké oblasti. Tuto partii dnes přímou zátěží nezatěžuj.';
+    } else if (fatigue48hZone === 'high') {
+      orientationRecoveryLabel = 'Vysoká čerstvá zátěž (< 48 h)';
+      recommendation =
+        'Vysoká nedávná zátěž za posledních 48 hodin. Pokud cítíš ztuhlost nebo pokles síly, zařaď lehký pohyb nebo pauzu.';
+    } else if (fatigue48hZone === 'moderate') {
+      orientationRecoveryLabel = 'Výrazná zátěž v okně 48 h';
+      recommendation =
+        'Středně vysoká čerstvá zátěž. Orientačně počítej s 36–48 h pro běžnou obnovu při dostatečném spánku.';
+    } else if (fatigue48hZone === 'light') {
+      orientationRecoveryLabel = 'Lehká nedávná zátěž (< 48 h)';
+      recommendation =
+        'Mírná nedávná zátěž za posledních 48 h – partie je zpravidla dobře použitelná.';
+    } else if (volumeZone === 'high') {
+      orientationRecoveryLabel = 'Vysoký týdenní objem';
+      recommendation =
+        'Týdenní vážený objem je vysoký. Zvaž udržovací objem v nejbližších dnech, aby stihly adaptovat i úpony.';
+    }
+
+    result[mId] = {
+      id: mId,
+      name: meta.name,
+      latinName: meta.latinName,
+      side: meta.side,
+      periodDays,
+      directSets7d,
+      indirectSets7d,
+      weightedVolume7d: Number(weightedVolume7d.toFixed(1)),
+      directSets48h,
+      indirectSets48h,
+      weightedVolume48h: Number(weightedVolume48h.toFixed(1)),
+      directSetsPeriod,
+      indirectSetsPeriod,
+      weightedVolumePeriod: Number(weightedVolumePeriod.toFixed(1)),
+      sportBreakdown7d: {
+        home: Number(sportBreakdown7d.home.toFixed(1)),
+        climbing: Number(sportBreakdown7d.climbing.toFixed(1)),
+        badminton: Number(sportBreakdown7d.badminton.toFixed(1)),
+        cycling: Number(sportBreakdown7d.cycling.toFixed(1)),
+      },
+      sportBreakdownPeriod: {
+        home: Number(sportBreakdownPeriod.home.toFixed(1)),
+        climbing: Number(sportBreakdownPeriod.climbing.toFixed(1)),
+        badminton: Number(sportBreakdownPeriod.badminton.toFixed(1)),
+        cycling: Number(sportBreakdownPeriod.cycling.toFixed(1)),
+      },
+      lastLoadedTimestamp,
+      hoursSinceLastLoad,
+      volumeZone,
+      fatigue48hZone,
+      relatedSymptoms,
+      orientationRecoveryLabel,
+      recommendation,
+      historyEvents: historyEvents.slice(0, 12),
+    };
+  }
+
+  return result;
+}
+
+export function getLatestCheckIn(checkIns: MorningCheckIn[]): MorningCheckIn | null {
+  if (checkIns.length === 0) return null;
+  return [...checkIns].sort((a, b) => b.timestamp - a.timestamp)[0];
+}
+
+export function getTodayCheckIn(
+  checkIns: MorningCheckIn[],
+  nowMs: number = Date.now()
+): MorningCheckIn | null {
+  const today = getTodayDateStr(nowMs);
+  const matches = checkIns.filter((c) => c.date === today);
+  if (matches.length === 0) return null;
+  return [...matches].sort((a, b) => b.timestamp - a.timestamp)[0];
+}
+
+function matchesJointArea(area: BodyPartSymptomArea, jId: JointTendonId): boolean {
+  return area === jId || (jId === 'fingers' && area === 'forearms_tendon');
+}
+
+function calendarDaysDiff(dateA: string, dateB: string): number {
+  const a = new Date(`${dateA}T12:00:00`).getTime();
+  const b = new Date(`${dateB}T12:00:00`).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return 999;
+  return Math.round((a - b) / (24 * 3600 * 1000));
+}
+
+export function computeAllJointStats(
+  state: AppDataState,
+  nowMs: number = Date.now(),
+  periodDays: number = 7
+): Record<JointTendonId, JointTendonStats> {
+  const cutoff48h = nowMs - 48 * 3600 * 1000;
+  const cutoff7d = nowMs - 7 * 24 * 3600 * 1000;
+  const cutoffPeriod = nowMs - periodDays * 24 * 3600 * 1000;
+  const sortedWorkouts = [...state.workouts].sort((a, b) => b.timestamp - a.timestamp);
+  const sortedCheckIns = [...state.checkIns].sort((a, b) => b.timestamp - a.timestamp);
+  const todayStr = getTodayDateStr(nowMs);
+  const yesterdayStr = getYesterdayDateStr(nowMs);
+  const todayCheckIn = getTodayCheckIn(state.checkIns, nowMs);
+  const latestCheckIn = getLatestCheckIn(state.checkIns);
+
+  // Deduplicate check-ins by date (keeping newest per calendar day) for accurate day streaks
+  const uniqueDayCheckIns: MorningCheckIn[] = [];
+  const seenDates = new Set<string>();
+  for (const ci of sortedCheckIns) {
+    if (!seenDates.has(ci.date)) {
+      seenDates.add(ci.date);
+      uniqueDayCheckIns.push(ci);
+    }
+  }
+  uniqueDayCheckIns.sort((a, b) => b.date.localeCompare(a.date));
+
+  const result = {} as Record<JointTendonId, JointTendonStats>;
+
+  for (const jId of Object.keys(JOINT_TENDON_META) as JointTendonId[]) {
+    const meta = JOINT_TENDON_META[jId];
+    let load48h = 0;
+    let load7d = 0;
+    let loadPeriod = 0;
+    const historyEvents: JointTendonStats['historyEvents'] = [];
+
+    for (const w of sortedWorkouts) {
+      const contrib = computeWorkoutContribution(w, state.settings);
+      const tLoad = contrib.tendons[jId] || 0;
+      if (tLoad <= 0) continue;
+
+      if (w.timestamp >= cutoff48h) load48h += tLoad;
+      if (w.timestamp >= cutoff7d) load7d += tLoad;
+      if (w.timestamp >= cutoffPeriod) loadPeriod += tLoad;
+
+      historyEvents.push({
+        date: w.date,
+        type: 'workout',
+        label: `${getSportLabel(w.sport)} (${w.durationMin} min, RPE ${w.rpe})`,
+      });
+    }
+
+    const pickWorstHit = (ci: MorningCheckIn): AffectedAreaEntry | undefined => {
+      const hits = ci.affectedAreas.filter((a) => matchesJointArea(a.area, jId));
+      if (hits.length === 0) return undefined;
+      return hits.find((h) => h.severity === 'pain') ?? hits[0];
+    };
+
+    // Match check-ins
+    let checkInStatus: JointTendonStats['checkInStatus'] = 'unknown';
+    let checkInDate: string | null = null;
+
+    // Only treat today's check-in as current OK; if missing today, DO NOT assume OK!
+    const refCheckIn = todayCheckIn || latestCheckIn;
+    if (todayCheckIn) {
+      checkInDate = todayCheckIn.date;
+      const hit = pickWorstHit(todayCheckIn);
+      checkInStatus = hit ? hit.severity : 'ok';
+    } else if (refCheckIn && nowMs - refCheckIn.timestamp < 48 * 3600 * 1000) {
+      checkInDate = refCheckIn.date;
+      const hit = pickWorstHit(refCheckIn);
+      // If yesterday had pain/sensitivity, carry forward as reported; if yesterday was OK, still mark unknown for today
+      checkInStatus = hit ? hit.severity : 'unknown';
+    }
+
+    // Truly consecutive calendar days reported from today/yesterday backwards
+    let consecutiveDaysReported = 0;
+    let prevDate: string | null = null;
+    for (const ci of uniqueDayCheckIns) {
+      const hit = pickWorstHit(ci);
+      if (consecutiveDaysReported === 0) {
+        if (!hit) break;
+        // Only count an active streak if it includes today or yesterday
+        if (ci.date !== todayStr && ci.date !== yesterdayStr) break;
+        consecutiveDaysReported = 1;
+        prevDate = ci.date;
+      } else {
+        if (!hit || !prevDate || calendarDaysDiff(prevDate, ci.date) !== 1) {
+          break;
+        }
+        consecutiveDaysReported++;
+        prevDate = ci.date;
+      }
+    }
+
+    // Include all check-in incidents in history (matching both joint and related forearms_tendon)
+    for (const ci of uniqueDayCheckIns) {
+      const hit = pickWorstHit(ci);
+      if (hit) {
+        historyEvents.push({
+          date: ci.date,
+          type: 'checkin',
+          label: `${hit.severity === 'pain' ? 'Bolest' : 'Citlivost'} (${
+            hit.area === 'forearms_tendon' ? 'Předloktí – šlachy' : meta.name
+          })`,
+          severity: hit.severity,
+        });
+      }
+    }
+
+    historyEvents.sort((a, b) => b.date.localeCompare(a.date));
+
+    let recommendation =
+      'Bez hlášených potíží. Šlachy se adaptují pomaleji než svaly – zvyšuj intenzitu postupně.';
+    if (checkInStatus === 'pain') {
+      recommendation =
+        'Zaznamenána bolest. Zvol konzervativní postup: tuto strukturu dnes nezatěžuj a vyhni se ostrým nárazům či lištám.';
+    } else if (checkInStatus === 'sensitive') {
+      recommendation =
+        'Zaznamenána citlivost. Sniž intenzitu úchopu / odrazů, prodluž rozcvičení a sleduj reakci zítra ráno.';
+    } else if (checkInStatus === 'unknown') {
+      recommendation =
+        'Dnešní ranní check-in není vyplněn (stav nelze předpokládat jako OK). Při jakékoli ztuhlosti postupuj opatrně.';
+    } else if (load48h >= 45) {
+      recommendation =
+        'Vysoká mechanická zátěž šlach za posledních 48 hodin. Doporučujeme min. 24–48 h bez další maximální zátěže této struktury.';
+    }
+
+    result[jId] = {
+      id: jId,
+      name: meta.name,
+      subLabel: meta.subLabel,
+      recentLoad48h: Math.min(100, Math.round(load48h)),
+      load7d: Math.round(load7d),
+      loadPeriod: Math.round(loadPeriod),
+      checkInStatus,
+      checkInDate,
+      consecutiveDaysReported,
+      recommendation,
+      historyEvents: historyEvents.slice(0, 10),
+    };
+  }
+
+  return result;
+}
+
+export function computeWeeklyAuTrend(
+  workouts: WorkoutEntry[],
+  nowMs: number = Date.now()
+): WeeklyAuTrend {
+  const workouts7d = getRollingWorkouts(workouts, 7, nowMs);
+  const current7dAu = workouts7d.reduce((acc, w) => acc + w.au, 0);
+
+  const dayMs = 24 * 3600 * 1000;
+  const cutoff28d = nowMs - 28 * dayMs;
+  const cutoff7d = nowMs - 7 * dayMs;
+  const priorWorkouts = workouts.filter(
+    (w) => w.timestamp >= cutoff28d && w.timestamp < cutoff7d
+  );
+
+  if (priorWorkouts.length === 0) {
+    return {
+      current7dAu,
+      baselineWeeklyAu: null,
+      deltaPct: null,
+      isSpike: false,
+    };
+  }
+
+  // Count how many prior weeks (1..3) are spanned by available data so new users get a fair baseline
+  const oldestPriorMs = Math.min(...priorWorkouts.map((w) => w.timestamp));
+  const priorDaysSpanned = Math.max(7, (cutoff7d - oldestPriorMs) / dayMs);
+  const priorWeeks = Math.min(3, Math.max(1, Math.ceil(priorDaysSpanned / 7)));
+  const priorTotalAu = priorWorkouts.reduce((acc, w) => acc + w.au, 0);
+  const baselineWeeklyAu = Math.round(priorTotalAu / priorWeeks);
+
+  if (baselineWeeklyAu <= 0) {
+    return {
+      current7dAu,
+      baselineWeeklyAu: null,
+      deltaPct: null,
+      isSpike: false,
+    };
+  }
+
+  const deltaPct = Math.round(((current7dAu - baselineWeeklyAu) / baselineWeeklyAu) * 100);
+  return {
+    current7dAu,
+    baselineWeeklyAu,
+    deltaPct,
+    isSpike: deltaPct > 25 && current7dAu >= 800,
+  };
+}
+
+export function computeRecoverySummary(
+  state: AppDataState,
+  nowMs: number = Date.now()
+): RecoverySummary {
+  const muscleStats = computeAllMuscleStats(state, 7, nowMs);
+  const jointStats = computeAllJointStats(state, nowMs);
+  const todayCheckIn = getTodayCheckIn(state.checkIns, nowMs);
+  const latestCheckIn = getLatestCheckIn(state.checkIns);
+
+  const workouts48h = getRollingWorkouts(state.workouts, 2, nowMs);
+  const workouts7d = getRollingWorkouts(state.workouts, 7, nowMs);
+  const weeklyAuTrend = computeWeeklyAuTrend(state.workouts, nowMs);
+
+  // Hours since last climbing session (key metric for climbers' pulley recovery)
+  const latestClimbing = [...state.workouts]
+    .filter((w) => w.sport === 'climbing' && w.timestamp <= nowMs + 6 * 3600 * 1000)
+    .sort((a, b) => b.timestamp - a.timestamp)[0];
+  const hoursSinceLastClimbing = latestClimbing
+    ? Math.max(0, Math.round((nowMs - latestClimbing.timestamp) / (3600 * 1000)))
+    : null;
+  const lastClimbingWasHeavy = Boolean(
+    latestClimbing &&
+      (latestClimbing.rpe >= 7 ||
+        latestClimbing.climbingDetails?.style === 'boulder' ||
+        latestClimbing.climbingDetails?.style === 'hangboard' ||
+        latestClimbing.climbingDetails?.gripType === 'crimps')
+  );
+
+  const checkIns7d = state.checkIns.filter(
+    (c) => c.timestamp >= nowMs - 7 * 24 * 3600 * 1000
+  );
+  const avgSleep7d =
+    checkIns7d.length > 0
+      ? Number(
+          (
+            checkIns7d.reduce((acc, c) => acc + c.sleepHours, 0) / checkIns7d.length
+          ).toFixed(1)
+        )
+      : null;
+
+  const latestSleep = todayCheckIn?.sleepHours ?? latestCheckIn?.sleepHours ?? null;
+  const latestFatigue = todayCheckIn?.fatigue ?? latestCheckIn?.fatigue ?? null;
+
+  const anyPain =
+    todayCheckIn?.status === 'pain' ||
+    Object.values(jointStats).some((j) => j.checkInStatus === 'pain');
+  const anySensitive =
+    todayCheckIn?.status === 'sensitive' ||
+    Object.values(jointStats).some((j) => j.checkInStatus === 'sensitive');
+
+  // Grip & forearms assessment (includes fingers, wrists, and elbows)
+  const forearmLoad48h = muscleStats.forearms.weightedVolume48h;
+  const fingerTendon48h = jointStats.fingers.recentLoad48h;
+  const gripPainParts: string[] = [];
+  if (jointStats.fingers.checkInStatus === 'pain') gripPainParts.push('prstů');
+  if (jointStats.wrists.checkInStatus === 'pain') gripPainParts.push('zápěstí');
+  if (jointStats.elbows.checkInStatus === 'pain') gripPainParts.push('loktů');
+
+  const gripSensitiveParts: string[] = [];
+  if (jointStats.fingers.checkInStatus === 'sensitive') gripSensitiveParts.push('prsty');
+  if (jointStats.wrists.checkInStatus === 'sensitive') gripSensitiveParts.push('zápěstí');
+  if (jointStats.elbows.checkInStatus === 'sensitive') gripSensitiveParts.push('lokty');
+
+  let gripLevel: 'low' | 'moderate' | 'high' = 'low';
+  let gripLabel = 'Úchop odpočatý';
+  let gripDetail = 'Předloktí, prsty, zápěstí ani lokty nemají za 48 h výraznou zátěž.';
+  if (gripPainParts.length > 0) {
+    gripLevel = 'high';
+    gripLabel = `Bolest ${gripPainParts.join(' / ')}`;
+    gripDetail = `Hlášena bolest (${gripPainParts.join(', ')}). Vynech vis na liště, malé chyty a těžké tahy.`;
+  } else if (gripSensitiveParts.length > 0 || forearmLoad48h >= 5 || fingerTendon48h >= 40) {
+    gripLevel =
+      forearmLoad48h >= 7 ||
+      jointStats.fingers.checkInStatus === 'sensitive' ||
+      jointStats.wrists.checkInStatus === 'sensitive' ||
+      jointStats.elbows.checkInStatus === 'sensitive'
+        ? 'high'
+        : 'moderate';
+    gripLabel =
+      gripSensitiveParts.length > 0
+        ? `Citlivé ${gripSensitiveParts.join(' / ')}`
+        : 'Nedávná zátěž úchopu';
+    gripDetail = `Předloktí za 48 h: ${forearmLoad48h} v. s. · Zátěž poutek prstů: ${fingerTendon48h}/100 (orientační).`;
+  }
+
+  // Legs & rebounds assessment (properly distinguishes achilles vs knees)
+  const legLoad48h =
+    muscleStats.quads.weightedVolume48h +
+    muscleStats.calves.weightedVolume48h +
+    muscleStats.hamstrings.weightedVolume48h;
+  const achillesLoad48h = jointStats.achilles.recentLoad48h;
+  const kneesLoad48h = jointStats.knees.recentLoad48h;
+  const achillesPain = jointStats.achilles.checkInStatus === 'pain';
+  const kneesPain = jointStats.knees.checkInStatus === 'pain';
+  const achillesSensitive = jointStats.achilles.checkInStatus === 'sensitive';
+  const kneesSensitive = jointStats.knees.checkInStatus === 'sensitive';
+
+  let legsLevel: 'low' | 'moderate' | 'high' = 'low';
+  let legsLabel = 'Nohy připraveny';
+  let legsDetail = 'Dolní končetiny, kolena a achilovky bez výrazné nedávné zátěže.';
+  if (achillesPain || kneesPain) {
+    legsLevel = 'high';
+    legsLabel =
+      achillesPain && kneesPain
+        ? 'Bolest kolen a achilovek'
+        : kneesPain
+          ? 'Bolest kolen'
+          : 'Bolest achilovek';
+    legsDetail = `Hlášena bolest (${[kneesPain && 'kolena', achillesPain && 'achilovky'].filter(Boolean).join(', ')}). Šetři nohy, hluboké dřepy a odrazy.`;
+  } else if (
+    achillesSensitive ||
+    kneesSensitive ||
+    legLoad48h >= 12 ||
+    achillesLoad48h >= 40 ||
+    kneesLoad48h >= 45
+  ) {
+    legsLevel =
+      legLoad48h >= 18 || achillesSensitive || kneesSensitive ? 'high' : 'moderate';
+    legsLabel =
+      achillesSensitive && kneesSensitive
+        ? 'Citlivá kolena a achilovky'
+        : kneesSensitive
+          ? 'Citlivá kolena'
+          : achillesSensitive
+            ? 'Citlivé achilovky'
+            : 'Nedávná zátěž nohou a odrazů';
+    legsDetail = `Objem nohou 48 h: ${legLoad48h.toFixed(1)} v. s. · Zátěž achilovek: ${achillesLoad48h}/100 · Kolen: ${kneesLoad48h}/100.`;
+  }
+
+  // Neuromuscular & systemic fatigue
+  const au48h = workouts48h.reduce((acc, w) => acc + w.au, 0);
+  const au7d = workouts7d.reduce((acc, w) => acc + w.au, 0);
+  const latestExhausted = workouts48h[0]?.feeling === 'exhausted';
+  const lowSleep = latestSleep !== null && latestSleep < 6.5;
+
+  let sysLevel: 'low' | 'moderate' | 'high' = 'low';
+  let sysLabel = 'Systémová únava nízká';
+  let sysDetail = `Zátěž za 48 h: ${au48h} AU · 7 dní: ${au7d} AU.`;
+  if ((latestFatigue !== null && latestFatigue >= 4) || au48h >= 1300 || (lowSleep && au48h >= 700)) {
+    sysLevel = 'high';
+    sysLabel = 'Zvýšená celková únava';
+    sysDetail = `AU za 48 h: ${au48h}${latestSleep ? ` · Spánek: ${latestSleep} h` : ''}${latestFatigue ? ` · Ranní únava: ${latestFatigue}/5` : ''}.`;
+  } else if (au48h >= 650 || latestExhausted || lowSleep || (latestFatigue !== null && latestFatigue === 3)) {
+    sysLevel = 'moderate';
+    sysLabel = 'Střední celková únava';
+    sysDetail = `AU za 48 h: ${au48h}${latestSleep ? ` · Spánek: ${latestSleep} h` : ''}.`;
+  }
+
+  // Overall recommendation & conservative rules
+  const recommendations: string[] = [];
+  let overallLevel: RecoverySummary['overallLevel'] = 'ready';
+  let headline = 'Připraveno na plný trénink';
+  let summaryText =
+    'Na základě dostupných tréninkových záznamů a check-inů není patrné akutní přetížení. Rozcvič se a poslouchej aktuální pocit.';
+
+  if (anyPain) {
+    overallLevel = 'conservative';
+    headline = 'Při bolesti danou oblast nezatěžuj';
+    const painfulNames = Object.values(jointStats)
+      .filter((j) => j.checkInStatus === 'pain')
+      .map((j) => j.name.toLowerCase());
+    summaryText = `Ranní check-in eviduje bolest (${painfulNames.join(', ') || 'vybraná oblast'}). Doporučení je záměrně konzervativní.`;
+    recommendations.push('Při bolesti danou oblast nezatěžuj – zvol alternativní pohyb bez provokace bolesti.');
+  } else if (gripLevel === 'high' || legsLevel === 'high' || sysLevel === 'high') {
+    overallLevel = 'caution';
+    if (gripLevel === 'high' && legsLevel !== 'high') {
+      headline = 'Zohledni nedávnou zátěž úchopu a šlach';
+      summaryText =
+        'Předloktí nebo prsty mají vysokou čerstvou zátěž či citlivost. Vhodnější je trénink nohou, střed těla nebo lehké kolo.';
+    } else if (legsLevel === 'high' && gripLevel !== 'high') {
+      headline = 'Šetři nohy, kolena a odrazy';
+      summaryText =
+        'Nohy nebo achilovky nesou výraznou čerstvou zátěž. Vynech tvrdý badminton či těžké výpady.';
+    } else {
+      headline = 'Omez objem a intenzitu (vyšší únava)';
+      summaryText =
+        'Kombinace čerstvé zátěže, spánku nebo subjektivní únavy ukazuje na vhodnost lehčího kompenzačního dne.';
+    }
+  } else if (anySensitive || gripLevel === 'moderate' || legsLevel === 'moderate') {
+    overallLevel = 'caution';
+    headline = 'Plný trénink s ohledem na lokální únavu';
+    summaryText =
+      'Čerstvá zátěž v okně 48 h nebo mírná citlivost vyžaduje pečlivé rozcvičení a rozumné dávkování intenzity.';
+  }
+
+  if (gripLevel !== 'low' && !anyPain) {
+    recommendations.push('Zohledni nedávnou zátěž úchopu – omez těžké tahové cviky nebo malé lišty.');
+  }
+  if (legsLevel !== 'low' && !anyPain) {
+    recommendations.push('Šetři nohy a odrazy (badmintonové výpady / skoky), dokud neodezní ztuhlost.');
+  }
+  if (lowSleep) {
+    recommendations.push(
+      `Spánek pod 6,5 h (${latestSleep} h) snižuje nervosvalovou výkonnost – drž vyšší rezervu (RIR 2–3).`
+    );
+  }
+  if (!todayCheckIn) {
+    recommendations.push(
+      'Dnešní ranní check-in zatím chybí – aplikace nepředpokládá automaticky stav bez obtíží.'
+    );
+  }
+  if (recommendations.length === 0) {
+    recommendations.push('Vhodný den pro cílený trénink s plynulou kontrolou techniky.');
+  }
+
+  const stretching = computeStretchingRecommendation(workouts48h[0] ?? null, jointStats, nowMs);
+
+  return {
+    overallLevel,
+    headline,
+    summaryText,
+    recommendations,
+    hasTodayCheckIn: Boolean(todayCheckIn),
+    latestCheckIn,
+    hoursSinceLastClimbing,
+    lastClimbingWasHeavy,
+    weeklyAuTrend,
+    stretching,
+    gripAndForearms: { level: gripLevel, label: gripLabel, detail: gripDetail },
+    legsAndRebounds: { level: legsLevel, label: legsLabel, detail: legsDetail },
+    neuromuscularAndSystemic: {
+      level: sysLevel,
+      label: sysLabel,
+      detail: sysDetail,
+      avgSleep7d,
+      latestSleep,
+      latestFatigue,
+    },
+    dimensions: {
+      muscular: `Týdenní objem je rozložen přes ${workouts7d.length} jednotek (${Object.values(muscleStats).filter((m) => m.volumeZone === 'high').length} partií ve vysokém objemu).`,
+      neuromuscular: `Zátěž za 48 h činí ${au48h} AU. ${sysLabel}.`,
+      tendons: `Prsty 48h index: ${jointStats.fingers.recentLoad48h}/100 · Achilovky 48h index: ${jointStats.achilles.recentLoad48h}/100 (adaptace šlach je pomalejší než svalů).`,
+      joints: todayCheckIn
+        ? todayCheckIn.status === 'ok'
+          ? 'Dnešní ranní check-in: klouby bez hlášených obtíží.'
+          : `Dnešní ranní check-in hlásí: ${todayCheckIn.affectedAreas.map((a) => SYMPTOM_AREA_LABELS[a.area]).join(', ')}.`
+        : 'Dnešní ranní check-in zatím nevyplněn (stav kloubů nelze považovat za automaticky OK).',
+      subjective:
+        latestFatigue !== null || latestSleep !== null
+          ? `Poslední ranní únava: ${latestFatigue ?? '—'}/5 · Spánek: ${latestSleep ?? '—'} h.`
+          : 'Zatím bez záznamu ranní únavy a spánku.',
+    },
+  };
+}
+
+export function computeStretchingRecommendation(
+  latestWorkout48h: WorkoutEntry | null,
+  jointStats: Record<JointTendonId, JointTendonStats>,
+  nowMs: number = Date.now()
+): StretchingRecommendation | null {
+  if (!latestWorkout48h) return null;
+
+  const hoursAgo = Math.max(0, Math.round((nowMs - latestWorkout48h.timestamp) / (3600 * 1000)));
+  const sport = latestWorkout48h.sport;
+  const sportLabel = getSportLabel(sport);
+
+  const fingersAlert =
+    jointStats.fingers.checkInStatus === 'pain' || jointStats.fingers.checkInStatus === 'sensitive';
+  const elbowsAlert =
+    jointStats.elbows.checkInStatus === 'pain' || jointStats.elbows.checkInStatus === 'sensitive';
+  const achillesAlert =
+    jointStats.achilles.checkInStatus === 'pain' || jointStats.achilles.checkInStatus === 'sensitive';
+  const kneesAlert =
+    jointStats.knees.checkInStatus === 'pain' || jointStats.knees.checkInStatus === 'sensitive';
+  const shouldersAlert =
+    jointStats.shoulders.checkInStatus === 'pain' || jointStats.shoulders.checkInStatus === 'sensitive';
+
+  let suitable = true;
+  let headline = `Vhodný strečink po aktivitě (${sportLabel})`;
+  let safetyNote: string | undefined;
+  let tips: StretchingTip[] = [];
+
+  if (sport === 'climbing') {
+    tips = [
+      {
+        target: 'Prsní svaly a přední ramena',
+        exercise: 'Otevření hrudníku u rámu dveří (kompenzace uzavřeného postoje)',
+        dosage: '2 × 30 s na stranu',
+      },
+      {
+        target: 'Široký sval zádový a hrudní páteř',
+        exercise: 'Protažení v kleku s rukou vpřed na podložce',
+        dosage: '2 × 30 s',
+      },
+      {
+        target: 'Předloktí a zápěstí',
+        exercise: 'Jemné protažení flexorů (dlaň k zemi/stropu bez tahu do bolesti)',
+        dosage: '2 × 20 s lehce',
+      },
+    ];
+    if (fingersAlert || elbowsAlert) {
+      safetyNote =
+        'U citlivých prstů nebo loktů netlač do silného tahu šlach – předloktí protáhni jen velmi jemně nebo vynech.';
+    }
+  } else if (sport === 'badminton') {
+    tips = [
+      {
+        target: 'Hýždě a zevní rotátory kyčlí',
+        exercise: 'Protažení v sedu / pozice 90–90 po výpadech na síť',
+        dosage: '2 × 30 s na nohu',
+      },
+      {
+        target: 'Flexory kyčlí a kvadricepsy',
+        exercise: 'Výpadový streč v kleku s podsazením pánve',
+        dosage: '2 × 30 s na nohu',
+      },
+      {
+        target: 'Rameno švihové paže',
+        exercise: 'Jemné protažení zadního ramene křížem přes hrudník',
+        dosage: '2 × 25 s',
+      },
+    ];
+    if (achillesAlert) {
+      safetyNote =
+        'Achilovka je citlivá – vynech hluboký strečink lýtek přes hranu schodu, aby nedocházelo ke kompresi úponu.';
+    } else if (shouldersAlert) {
+      safetyNote = 'Rameno protahuj jen do lehkého tahu bez ostrého píchání.';
+    }
+  } else if (sport === 'cycling') {
+    tips = [
+      {
+        target: 'Flexory kyčlí (iliopsoas) a kvadricepsy',
+        exercise: 'Výpad v kleku na koleni s podsazenou pánví (proti skrčení na kole)',
+        dosage: '2 × 35 s na nohu',
+      },
+      {
+        target: 'Hrudní páteř a krční oblast',
+        exercise: 'Rotace hrudníku v leže na boku („otevřená kniha“)',
+        dosage: '6× pomalu na stranu',
+      },
+      {
+        target: 'Hamstringy a lýtka',
+        exercise: 'Jemný předklon s rovnými zády k vytažené špičce',
+        dosage: '2 × 30 s na nohu',
+      },
+    ];
+    if (kneesAlert) {
+      safetyNote = 'Při citlivém koleni nepřetahuj patu silou až k hýždi.';
+    }
+  } else {
+    // home strength training
+    if (latestWorkout48h.durationMin < 15 && latestWorkout48h.rpe <= 4) {
+      suitable = false;
+      headline = 'Po lehké jednotce není nutný cílený strečink';
+    } else {
+      tips = [
+        {
+          target: 'Hrudník a přední ramena',
+          exercise: 'Otevření hrudníku u rámu dveří (zejména po klicích)',
+          dosage: '2 × 30 s',
+        },
+        {
+          target: 'Kyčle a hýždě (po dřepech / RDL)',
+          exercise: 'Výpadový streč v kleku + protažení hýždí 90/90',
+          dosage: '2 × 30 s na nohu',
+        },
+        {
+          target: 'Záda a dechové uvolnění',
+          exercise: 'Dětská pozice s vytažením paží a klidným výdechem',
+          dosage: '60 s',
+        },
+      ];
+      if (kneesAlert || fingersAlert || shouldersAlert) {
+        safetyNote =
+          'Citlivou nebo bolestivou oblast jen lehce rozhýbej v bezbolestném rozsahu, netlač přes bolest.';
+      }
+    }
+  }
+
+  return {
+    sport,
+    sportLabel,
+    hoursAgo,
+    suitable,
+    headline,
+    safetyNote,
+    tips,
+  };
+}
+
+export interface LongitudinalTimelineEvent {
+  date: string;
+  workouts: WorkoutEntry[];
+  checkIn?: MorningCheckIn;
+  supplements?: Record<SupplementKey, boolean>;
+}
+
+export function buildLongitudinalTimeline(
+  state: AppDataState,
+  days: number = 30
+): LongitudinalTimelineEvent[] {
+  const cutoffMs = Date.now() - days * 24 * 3600 * 1000;
+  const byDate: Record<string, LongitudinalTimelineEvent> = {};
+
+  const ensureDate = (d: string) => {
+    if (!byDate[d]) {
+      byDate[d] = { date: d, workouts: [] };
+    }
+    return byDate[d];
+  };
+
+  for (const w of state.workouts) {
+    if (w.timestamp >= cutoffMs) {
+      ensureDate(w.date).workouts.push(w);
+    }
+  }
+  for (const ci of state.checkIns) {
+    if (ci.timestamp >= cutoffMs) {
+      ensureDate(ci.date).checkIn = ci;
+    }
+  }
+  for (const [dateStr, sup] of Object.entries(state.supplements)) {
+    const ms = new Date(`${dateStr}T12:00:00`).getTime();
+    if (ms >= cutoffMs) {
+      ensureDate(dateStr).supplements = sup;
+    }
+  }
+
+  return Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export interface PatternObservation {
+  area: BodyPartSymptomArea;
+  areaLabel: string;
+  occurrences30d: number;
+  precedingSports: string[];
+  summary: string;
+}
+
+export function analyzeSymptomObservations(
+  state: AppDataState
+): PatternObservation[] {
+  const cutoff30d = Date.now() - 30 * 24 * 3600 * 1000;
+  const checkIns30d = state.checkIns
+    .filter((c) => c.timestamp >= cutoff30d && c.affectedAreas.length > 0)
+    .sort((a, b) => b.timestamp - a.timestamp);
+
+  const grouped: Record<string, { count: number; sports: Set<string> }> = {};
+
+  for (const ci of checkIns30d) {
+    const windowStart = ci.timestamp - 36 * 3600 * 1000;
+    const priorWorkouts = state.workouts.filter(
+      (w) => w.timestamp >= windowStart && w.timestamp <= ci.timestamp
+    );
+
+    for (const a of ci.affectedAreas) {
+      if (!grouped[a.area]) {
+        grouped[a.area] = { count: 0, sports: new Set() };
+      }
+      grouped[a.area].count += 1;
+      for (const pw of priorWorkouts) {
+        grouped[a.area].sports.add(`${getSportLabel(pw.sport)} (RPE ${pw.rpe})`);
+      }
+    }
+  }
+
+  return (Object.entries(grouped) as [BodyPartSymptomArea, { count: number; sports: Set<string> }][]).map(
+    ([area, info]) => {
+      const sportsArr = Array.from(info.sports);
+      return {
+        area,
+        areaLabel: SYMPTOM_AREA_LABELS[area],
+        occurrences30d: info.count,
+        precedingSports: sportsArr,
+        summary:
+          sportsArr.length > 0
+            ? `Za posledních 30 dní hlášeno ${info.count}×; v předcházejících 36 h se vyskytlo: ${sportsArr.join(', ')}. (Pozor: časová souvislost neznamená prokázanou příčinu.)`
+            : `Za posledních 30 dní hlášeno ${info.count}× bez zaznamenaného tréninku těsně předtím.`,
+      };
+    }
+  );
+}
+
+export function generateAiExportSummary(state: AppDataState, periodDays: number): string {
+  const now = Date.now();
+  const workouts = getRollingWorkouts(state.workouts, periodDays, now);
+  const muscleStats = computeAllMuscleStats(state, periodDays, now);
+  const jointStats = computeAllJointStats(state, now);
+  const recovery = computeRecoverySummary(state, now);
+  const totalMin = workouts.reduce((a, w) => a + w.durationMin, 0);
+  const totalAu = workouts.reduce((a, w) => a + w.au, 0);
+  const avgRpe =
+    workouts.length > 0
+      ? (workouts.reduce((a, w) => a + w.rpe, 0) / workouts.length).toFixed(1)
+      : '0';
+
+  const recentCheckIns = [...state.checkIns]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 10);
+
+  const supDays = Object.entries(state.supplements)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 7);
+
+  const formatWorkoutDetail = (w: WorkoutEntry) => {
+    const extras: string[] = [];
+    if (w.climbingDetails) {
+      extras.push(
+        `styl: ${w.climbingDetails.style}, profil: ${w.climbingDetails.wallAngle}${w.climbingDetails.gripType ? `, úchop: ${getClimbingGripLabel(w.climbingDetails.gripType)}` : ''}, obtížnost: ${w.climbingDetails.grade}, cest: ${w.climbingDetails.routeCount}`
+      );
+    }
+    if (w.badmintonDetails) {
+      extras.push(`${w.badmintonDetails.matchType}, sety: ${w.badmintonDetails.setsCount}`);
+    }
+    if (w.cyclingDetails) {
+      extras.push(
+        `${w.cyclingDetails.distanceKm} km, terén: ${w.cyclingDetails.terrain}, intenzita: ${w.cyclingDetails.intensity}`
+      );
+    }
+    if (w.homeExercises && w.homeExercises.length > 0) {
+      const done = w.homeExercises
+        .map((ex) => {
+          const c = ex.sets.filter((s) => s.completed);
+          if (c.length === 0) return null;
+          const sup = ex.supportLevel ? ` [${getSupportLevelLabel(ex.supportLevel)}]` : '';
+          return `${ex.name}${sup}: ${c.length} série`;
+        })
+        .filter(Boolean);
+      if (done.length > 0) extras.push(done.join('; '));
+    }
+    return `- ${w.date} | ${getSportLabel(w.sport)} | ${w.durationMin} min | RPE ${w.rpe} | ${w.au} AU | pocit: ${getFeelingLabel(w.feeling)}${extras.length ? ` | detail: ${extras.join(' · ')}` : ''}${w.note ? ` | pozn.: ${w.note}` : ''}`;
+  };
+
+  const lines: string[] = [
+    `# Přehled Trénink & Rovnováha 3.0 (období: posledních ${periodDays} dní)`,
+    `Datum exportu: ${getTodayDateStr()}`,
+    `Tělesná hmotnost: ${state.settings.bodyWeightKg} kg`,
+    '',
+    '## Souhrn období',
+    `- Počet jednotek: ${workouts.length}`,
+    `- Celkový čas: ${(totalMin / 60).toFixed(1)} h (${totalMin} min)`,
+    `- Kumulovaná zátěž (sRPE AU): ${totalAu} AU`,
+    `- Průměrné RPE: ${avgRpe}`,
+    '',
+    '## Orientační regenerační kontext',
+    `- Doporučení: ${recovery.headline}`,
+    `- Dnešní ranní check-in vyplněn: ${recovery.hasTodayCheckIn ? 'Ano' : 'Ne'}`,
+    `- Úchop a předloktí: ${recovery.gripAndForearms.label} (${recovery.gripAndForearms.detail})`,
+    `- Nohy a odrazy: ${recovery.legsAndRebounds.label} (${recovery.legsAndRebounds.detail})`,
+    `- Celková únava: ${recovery.neuromuscularAndSystemic.label}`,
+    `- Spánek (průměr 7 dní): ${recovery.neuromuscularAndSystemic.avgSleep7d ?? 'neuveden'} h`,
+    '',
+    '## Svalový objem (7 dní / 48 hodin)',
+    ...Object.values(muscleStats)
+      .filter((m) => m.weightedVolume7d > 0 || m.weightedVolumePeriod > 0)
+      .sort((a, b) => b.weightedVolume7d - a.weightedVolume7d)
+      .map(
+        (m) =>
+          `- ${m.name}: 7d=${m.weightedVolume7d} v.s. (přímé: ${m.directSets7d}, nepřímé: ${m.indirectSets7d}), 48h=${m.weightedVolume48h} v.s., období(${periodDays}d)=${m.weightedVolumePeriod} v.s.`
+      ),
+    '',
+    '## Klouby, šlachy a prsty',
+    ...Object.values(jointStats).map(
+      (j) =>
+        `- ${j.name}: ranní stav = ${j.checkInStatus}, 48h zátěžový index = ${j.recentLoad48h}/100, dny v řadě = ${j.consecutiveDaysReported}`
+    ),
+    '',
+    '## Poslední ranní check-iny (spánek, únava, citlivost/bolest)',
+    ...(recentCheckIns.length > 0
+      ? recentCheckIns.map((c) => {
+          const areas =
+            c.affectedAreas.length > 0
+              ? c.affectedAreas
+                  .map(
+                    (a) =>
+                      `${SYMPTOM_AREA_LABELS[a.area]} (${a.severity === 'pain' ? 'bolí' : 'citlivé'})`
+                  )
+                  .join(', ')
+              : 'bez obtíží';
+          return `- ${c.date} | stav: ${c.status} (${areas}) | únava: ${c.fatigue}/5 | spánek: ${c.sleepHours} h${c.note ? ` | pozn.: ${c.note}` : ''}`;
+        })
+      : ['- Zatím žádné ranní check-iny']),
+    '',
+    '## Poslední tréninky',
+    ...(workouts.length > 0 ? workouts.slice(0, 20).map(formatWorkoutDetail) : ['- Žádné tréninky']),
+    '',
+    '## Suplementace (posledních 7 zapsaných dnů)',
+    ...(supDays.length > 0
+      ? supDays.map(
+          ([d, s]) =>
+            `- ${d}: Kreatin=${s.creatine ? 'ano' : 'ne'}, D3=${s.vitaminD3 ? 'ano' : 'ne'}, Hořčík=${s.magnesium ? 'ano' : 'ne'}, Omega-3=${s.omega3 ? 'ano' : 'ne'}`
+        )
+      : ['- Bez záznamů suplementace']),
+  ];
+
+  return lines.join('\n');
+}
+
+export interface LoadAppStateResult {
+  state: AppDataState;
+  recoveredFromCorruption: boolean;
+}
+
+export function loadAppStateWithMeta(): LoadAppStateResult {
+  if (typeof window === 'undefined') {
+    return { state: createInitialEmptyState(), recoveredFromCorruption: false };
+  }
+
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { state: sanitizeAndMigrateState(parsed), recoveredFromCorruption: false };
+    }
+    // Check legacy keys for safe migration
+    for (const key of LEGACY_KEYS) {
+      const legacyRaw = window.localStorage.getItem(key);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        const migrated = sanitizeAndMigrateState(parsed);
+        saveAppState(migrated);
+        return { state: migrated, recoveredFromCorruption: false };
+      }
+    }
+  } catch {
+    // Preserve raw corrupted string in a backup key instead of silently destroying it
+    if (raw) {
+      try {
+        window.localStorage.setItem(CORRUPTED_BACKUP_KEY, raw);
+      } catch {
+        // Ignore secondary quota errors
+      }
+      return { state: createInitialEmptyState(), recoveredFromCorruption: true };
+    }
+  }
+  return { state: createInitialEmptyState(), recoveredFromCorruption: false };
+}
+
+export function loadAppState(): AppDataState {
+  return loadAppStateWithMeta().state;
+}
+
+export function saveAppState(state: AppDataState): { ok: boolean; error?: string } {
+  if (typeof window === 'undefined') return { ok: true };
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return { ok: true };
+  } catch (err) {
+    const isQuota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' || err.code === 22);
+    return {
+      ok: false,
+      error: isQuota
+        ? 'Úložiště prohlížeče je plné – změny se nepodařilo uložit. Stáhni si zálohu JSON v Nastavení.'
+        : 'Nepodařilo se uložit data do úložiště prohlížeče (např. omezený anonymní režim).',
+    };
+  }
+}
+
+export interface WorkoutDraftData {
+  savedAt: number;
+  sport: SportType;
+  date: string;
+  durationMin: number;
+  rpe: number;
+  feeling: FeelingState;
+  note: string;
+  climbingDetails: NonNullable<WorkoutEntry['climbingDetails']>;
+  badmintonDetails: NonNullable<WorkoutEntry['badmintonDetails']>;
+  cyclingDetails: NonNullable<WorkoutEntry['cyclingDetails']>;
+  homeExercises: HomeExerciseLog[];
+  timerEndAtMs: number | null;
+  timerPausedSec: number;
+}
+
+export function loadWorkoutDraft(): WorkoutDraftData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(WORKOUT_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WorkoutDraftData>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.sport) return null;
+    // Discard drafts older than 24 hours
+    if (typeof parsed.savedAt === 'number' && Date.now() - parsed.savedAt > 24 * 3600 * 1000) {
+      window.localStorage.removeItem(WORKOUT_DRAFT_KEY);
+      return null;
+    }
+    return parsed as WorkoutDraftData;
+  } catch {
+    return null;
+  }
+}
+
+export function saveWorkoutDraft(draft: WorkoutDraftData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(WORKOUT_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Draft persistence is best-effort
+  }
+}
+
+export function clearWorkoutDraft(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(WORKOUT_DRAFT_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+const VALID_SPORTS = new Set<SportType>(['home', 'climbing', 'badminton', 'cycling']);
+const VALID_FEELINGS = new Set<FeelingState>(['fresh', 'normal', 'exhausted']);
+const VALID_PATTERNS = new Set<MovementPattern>(['push', 'pull', 'legs', 'core', 'hang', 'grip']);
+const VALID_SUPPORT_LEVELS = new Set<SupportLevel>(['assisted', 'light_support', 'unassisted']);
+const VALID_MORNING_STATUS = new Set<MorningStatus>(['ok', 'sensitive', 'pain']);
+const VALID_SYMPTOM_AREAS = new Set<BodyPartSymptomArea>([
+  'fingers',
+  'wrists',
+  'elbows',
+  'shoulders',
+  'knees',
+  'achilles',
+  'forearms_tendon',
+  'muscles_other',
+]);
+
+function sanitizeExerciseSet(rawSet: unknown, idx: number): ExerciseSet | null {
+  if (!rawSet || typeof rawSet !== 'object') return null;
+  const s = rawSet as Partial<ExerciseSet>;
+  const rawRir = Number(s.rir);
+  const rir: RirValue =
+    rawRir === 0 || rawRir === 1 || rawRir === 2 || rawRir === 3 ? rawRir : 2;
+  return {
+    id: typeof s.id === 'string' && s.id ? s.id : `set-imp-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+    reps: Math.max(1, Math.min(200, Math.round(Number(s.reps) || 8))),
+    addedWeightKg: Math.max(0, Math.min(300, Number(Number(s.addedWeightKg || 0).toFixed(1)))),
+    rir,
+    completed: Boolean(s.completed),
+    ...(typeof s.completedAt === 'number' && Number.isFinite(s.completedAt)
+      ? { completedAt: s.completedAt }
+      : {}),
+  };
+}
+
+function sanitizeHomeExercises(rawExercises: unknown): HomeExerciseLog[] | undefined {
+  if (!Array.isArray(rawExercises)) return undefined;
+  const clean: HomeExerciseLog[] = [];
+  for (let i = 0; i < rawExercises.length; i++) {
+    const item = rawExercises[i];
+    if (!item || typeof item !== 'object') continue;
+    const ex = item as Partial<HomeExerciseLog>;
+    const pattern: MovementPattern =
+      typeof ex.pattern === 'string' && VALID_PATTERNS.has(ex.pattern as MovementPattern)
+        ? (ex.pattern as MovementPattern)
+        : 'push';
+    const sets = Array.isArray(ex.sets)
+      ? ex.sets
+          .map((s, sIdx) => sanitizeExerciseSet(s, sIdx))
+          .filter((s): s is ExerciseSet => s !== null)
+      : [];
+    if (sets.length === 0) continue;
+    clean.push({
+      id: typeof ex.id === 'string' && ex.id ? ex.id : `ex-imp-${i}`,
+      pattern,
+      exerciseId: typeof ex.exerciseId === 'string' && ex.exerciseId ? ex.exerciseId : 'decline_couch_pushups',
+      name: typeof ex.name === 'string' && ex.name ? ex.name : 'Cvik',
+      ...(typeof ex.supportLevel === 'string' && VALID_SUPPORT_LEVELS.has(ex.supportLevel as SupportLevel)
+        ? { supportLevel: ex.supportLevel as SupportLevel }
+        : {}),
+      sets,
+    });
+  }
+  return clean;
+}
+
+export function sanitizeAndMigrateState(raw: unknown): AppDataState {
+  const base = createInitialEmptyState();
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Partial<AppDataState>;
+
+  const workouts: WorkoutEntry[] = Array.isArray(obj.workouts)
+    ? obj.workouts
+        .filter(
+          (w): w is WorkoutEntry =>
+            Boolean(w) &&
+            typeof w === 'object' &&
+            typeof (w as WorkoutEntry).sport === 'string' &&
+            VALID_SPORTS.has((w as WorkoutEntry).sport)
+        )
+        .map((w) => {
+          const duration = Number(w.durationMin) > 0 ? Math.min(600, Number(w.durationMin)) : 30;
+          const rpe = Math.min(10, Math.max(1, Math.round(Number(w.rpe) || 5)));
+          const date = typeof w.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w.date)
+            ? w.date
+            : getTodayDateStr();
+          const timestamp =
+            typeof w.timestamp === 'number' && Number.isFinite(w.timestamp)
+              ? w.timestamp
+              : new Date(`${date}T17:00:00`).getTime();
+          const feeling: FeelingState = VALID_FEELINGS.has(w.feeling) ? w.feeling : 'normal';
+          const homeExercises = w.sport === 'home' ? sanitizeHomeExercises(w.homeExercises) : undefined;
+          return {
+            ...w,
+            id: typeof w.id === 'string' && w.id ? w.id : `w-${Math.random().toString(36).slice(2, 9)}`,
+            date,
+            timestamp,
+            durationMin: duration,
+            rpe,
+            au: Math.round(duration * rpe),
+            feeling,
+            note: typeof w.note === 'string' ? w.note : '',
+            ...(homeExercises ? { homeExercises } : {}),
+          };
+        })
+    : [];
+
+  const checkIns: MorningCheckIn[] = Array.isArray(obj.checkIns)
+    ? obj.checkIns
+        .filter((c) => Boolean(c) && typeof c === 'object' && typeof (c as MorningCheckIn).date === 'string')
+        .map((c, idx) => {
+          const date = /^\d{4}-\d{2}-\d{2}$/.test(c.date) ? c.date : getTodayDateStr();
+          const affectedAreas: AffectedAreaEntry[] = Array.isArray(c.affectedAreas)
+            ? c.affectedAreas
+                .filter(
+                  (a): a is AffectedAreaEntry =>
+                    Boolean(a) &&
+                    typeof a === 'object' &&
+                    VALID_SYMPTOM_AREAS.has(a.area) &&
+                    (a.severity === 'sensitive' || a.severity === 'pain')
+                )
+                .map((a) => ({ area: a.area, severity: a.severity }))
+            : [];
+          const status: MorningStatus = VALID_MORNING_STATUS.has(c.status)
+            ? c.status
+            : affectedAreas.some((a) => a.severity === 'pain')
+              ? 'pain'
+              : affectedAreas.length > 0
+                ? 'sensitive'
+                : 'ok';
+          const rawSleep = Number(c.sleepHours);
+          const rawFatigue = Number(c.fatigue);
+          return {
+            id: typeof c.id === 'string' && c.id ? c.id : `ci-imp-${idx}`,
+            date,
+            timestamp:
+              typeof c.timestamp === 'number' && Number.isFinite(c.timestamp)
+                ? c.timestamp
+                : new Date(`${date}T08:00:00`).getTime(),
+            status,
+            affectedAreas: status === 'ok' ? [] : affectedAreas,
+            fatigue: Number.isFinite(rawFatigue) ? Math.min(5, Math.max(1, Math.round(rawFatigue))) : 2,
+            sleepHours: Number.isFinite(rawSleep) ? Math.min(24, Math.max(0, Number(rawSleep.toFixed(1)))) : 7.5,
+            ...(typeof c.note === 'string' && c.note.trim() ? { note: c.note.trim() } : {}),
+          };
+        })
+    : [];
+
+  const supplements: Record<string, DailySupplements> = {};
+  if (obj.supplements && typeof obj.supplements === 'object' && !Array.isArray(obj.supplements)) {
+    for (const [dateKey, val] of Object.entries(obj.supplements)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !val || typeof val !== 'object') continue;
+      const entry = val as Partial<DailySupplements>;
+      supplements[dateKey] = {
+        creatine: Boolean(entry.creatine),
+        vitaminD3: Boolean(entry.vitaminD3),
+        magnesium: Boolean(entry.magnesium),
+        omega3: Boolean(entry.omega3),
+      };
+    }
+  }
+
+  const rawSettings = (obj.settings && typeof obj.settings === 'object' ? obj.settings : {}) as Partial<AppSettings>;
+  const settings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...rawSettings,
+    bodyWeightKg:
+      typeof rawSettings.bodyWeightKg === 'number' && Number.isFinite(rawSettings.bodyWeightKg)
+        ? Math.max(30, Math.min(200, rawSettings.bodyWeightKg))
+        : DEFAULT_SETTINGS.bodyWeightKg,
+    defaultRestSec:
+      typeof rawSettings.defaultRestSec === 'number' && Number.isFinite(rawSettings.defaultRestSec)
+        ? Math.max(30, Math.min(600, rawSettings.defaultRestSec))
+        : DEFAULT_SETTINGS.defaultRestSec,
+    defaultSleepHours:
+      typeof rawSettings.defaultSleepHours === 'number' && Number.isFinite(rawSettings.defaultSleepHours)
+        ? Math.max(4, Math.min(12, rawSettings.defaultSleepHours))
+        : DEFAULT_SETTINGS.defaultSleepHours,
+    defaultMorningFatigue:
+      typeof rawSettings.defaultMorningFatigue === 'number' && Number.isFinite(rawSettings.defaultMorningFatigue)
+        ? Math.max(1, Math.min(5, Math.round(rawSettings.defaultMorningFatigue)))
+        : DEFAULT_SETTINGS.defaultMorningFatigue,
+    defaultSportDurations: {
+      ...DEFAULT_SETTINGS.defaultSportDurations,
+      ...(rawSettings.defaultSportDurations || {}),
+    },
+    defaultSportRpe: {
+      ...DEFAULT_SETTINGS.defaultSportRpe,
+      ...(rawSettings.defaultSportRpe || {}),
+    },
+    preferredVariants: {
+      ...DEFAULT_SETTINGS.preferredVariants,
+      ...(rawSettings.preferredVariants || {}),
+    },
+    customExerciseCoefficients: {
+      ...(rawSettings.customExerciseCoefficients || {}),
+    },
+    customSportCoefficients: {
+      ...DEFAULT_SETTINGS.customSportCoefficients,
+      ...(rawSettings.customSportCoefficients || {}),
+    },
+  };
+
+  return {
+    schemaVersion: 3,
+    workouts,
+    checkIns,
+    supplements,
+    settings,
+  };
+}
+
+export interface DailyLoadBarItem {
+  date: string;
+  shortDay: string;
+  au: number;
+  minutes: number;
+  dominantSport: SportType | null;
+  sports: SportType[];
+}
+
+const CZ_DAYS = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
+
+export function getDailyLoadSeries(
+  workouts: WorkoutEntry[],
+  days: number = 7,
+  nowMs: number = Date.now()
+): DailyLoadBarItem[] {
+  const result: DailyLoadBarItem[] = [];
+  const now = new Date(nowMs);
+  const byDate: Record<string, WorkoutEntry[]> = {};
+  for (const w of workouts) {
+    if (!byDate[w.date]) byDate[w.date] = [];
+    byDate[w.date].push(w);
+  }
+
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${dd}`;
+    const list = byDate[dateStr] || [];
+    const au = list.reduce((acc, w) => acc + w.au, 0);
+    const minutes = list.reduce((acc, w) => acc + w.durationMin, 0);
+    let dominantSport: SportType | null = null;
+    if (list.length > 0) {
+      const top = [...list].sort((a, b) => b.au - a.au)[0];
+      dominantSport = top.sport;
+    }
+    result.push({
+      date: dateStr,
+      shortDay: days <= 7 ? CZ_DAYS[d.getDay()] : `${Number(dd)}.${Number(m)}.`,
+      au,
+      minutes,
+      dominantSport,
+      sports: Array.from(new Set(list.map((w) => w.sport))),
+    });
+  }
+
+  return result;
+}
+
+export interface ExerciseProgressPoint {
+  workoutId: string;
+  date: string;
+  timestamp: number;
+  maxWeightKg: number;
+  avgWeightKg: number;
+  totalReps: number;
+  bestSetReps: number;
+  completedSets: number;
+  avgRir: number;
+  volumeKg: number;
+  supportLevel?: SupportLevel;
+}
+
+export interface ExerciseProgressSeries {
+  exerciseId: string;
+  name: string;
+  points: ExerciseProgressPoint[];
+  hasWeight: boolean;
+  hasSupportProgression: boolean;
+  deltaWeightKg: number;
+  deltaBestReps: number;
+  deltaTotalReps: number;
+  deltaVolumeKg: number;
+  firstPoint: ExerciseProgressPoint | null;
+  latestPoint: ExerciseProgressPoint | null;
+}
+
+export function computeHomeExerciseProgress(
+  workouts: WorkoutEntry[],
+  periodDays: number,
+  nowMs: number = Date.now()
+): ExerciseProgressSeries[] {
+  const inPeriod = getRollingWorkouts(workouts, periodDays, nowMs)
+    .filter((w) => w.sport === 'home' && w.homeExercises && w.homeExercises.length > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const byExercise = new Map<
+    string,
+    { name: string; points: ExerciseProgressPoint[] }
+  >();
+
+  for (const w of inPeriod) {
+    for (const ex of w.homeExercises || []) {
+      const completed = ex.sets.filter((s) => s.completed);
+      if (completed.length === 0) continue;
+
+      const maxWeightKg = Math.max(...completed.map((s) => s.addedWeightKg));
+      const avgWeightKg = Number(
+        (
+          completed.reduce((acc, s) => acc + s.addedWeightKg, 0) / completed.length
+        ).toFixed(1)
+      );
+      const totalReps = completed.reduce((acc, s) => acc + s.reps, 0);
+      const bestSetReps = Math.max(...completed.map((s) => s.reps));
+      const avgRir = Number(
+        (completed.reduce((acc, s) => acc + s.rir, 0) / completed.length).toFixed(1)
+      );
+      const volumeKg = Math.round(
+        completed.reduce((acc, s) => acc + s.reps * s.addedWeightKg, 0)
+      );
+
+      if (!byExercise.has(ex.exerciseId)) {
+        byExercise.set(ex.exerciseId, { name: ex.name, points: [] });
+      }
+      const bucket = byExercise.get(ex.exerciseId)!;
+      bucket.name = ex.name;
+      bucket.points.push({
+        workoutId: w.id,
+        date: w.date,
+        timestamp: w.timestamp,
+        maxWeightKg,
+        avgWeightKg,
+        totalReps,
+        bestSetReps,
+        completedSets: completed.length,
+        avgRir,
+        volumeKg,
+        supportLevel: ex.supportLevel,
+      });
+    }
+  }
+
+  const series: ExerciseProgressSeries[] = [];
+  for (const [exerciseId, info] of byExercise.entries()) {
+    const { points, name } = info;
+    const firstPoint = points[0] ?? null;
+    const latestPoint = points[points.length - 1] ?? null;
+
+    const deltaWeightKg =
+      firstPoint && latestPoint
+        ? Number((latestPoint.maxWeightKg - firstPoint.maxWeightKg).toFixed(1))
+        : 0;
+    const deltaBestReps =
+      firstPoint && latestPoint ? latestPoint.bestSetReps - firstPoint.bestSetReps : 0;
+    const deltaTotalReps =
+      firstPoint && latestPoint ? latestPoint.totalReps - firstPoint.totalReps : 0;
+    const deltaVolumeKg =
+      firstPoint && latestPoint ? latestPoint.volumeKg - firstPoint.volumeKg : 0;
+
+    series.push({
+      exerciseId,
+      name,
+      points,
+      hasWeight: points.some((p) => p.maxWeightKg > 0),
+      hasSupportProgression: points.some((p) => Boolean(p.supportLevel)),
+      deltaWeightKg,
+      deltaBestReps,
+      deltaTotalReps,
+      deltaVolumeKg,
+      firstPoint,
+      latestPoint,
+    });
+  }
+
+  return series.sort((a, b) => {
+    if (b.points.length !== a.points.length) {
+      return b.points.length - a.points.length;
+    }
+    return Number(b.hasWeight) - Number(a.hasWeight);
+  });
+}
+
+export interface LatestHomeExerciseSnapshot {
+  date: string;
+  exerciseId: string;
+  name: string;
+  setsCount: number;
+  maxWeightKg: number;
+  typicalReps: number;
+  supportLevel?: SupportLevel;
+  sets: { reps: number; addedWeightKg: number; rir: 0 | 1 | 2 | 3 }[];
+}
+
+export function getLatestHomeExerciseSnapshot(
+  workouts: WorkoutEntry[],
+  exerciseId: string
+): LatestHomeExerciseSnapshot | null {
+  const sorted = [...workouts]
+    .filter((w) => w.sport === 'home' && w.homeExercises && w.homeExercises.length > 0)
+    .sort((a, b) => b.timestamp - a.timestamp);
+
+  for (const w of sorted) {
+    const match = w.homeExercises?.find((ex) => ex.exerciseId === exerciseId);
+    if (!match) continue;
+    const completed = match.sets.filter((s) => s.completed);
+    const sourceSets = completed.length > 0 ? completed : match.sets;
+    if (sourceSets.length === 0) continue;
+
+    return {
+      date: w.date,
+      exerciseId: match.exerciseId,
+      name: match.name,
+      setsCount: sourceSets.length,
+      maxWeightKg: Math.max(...sourceSets.map((s) => s.addedWeightKg)),
+      typicalReps: sourceSets[0].reps,
+      supportLevel: match.supportLevel,
+      sets: sourceSets.map((s) => ({
+        reps: s.reps,
+        addedWeightKg: s.addedWeightKg,
+        rir: s.rir,
+      })),
+    };
+  }
+
+  return null;
+}
+
+export function getLatestHomeWorkout(workouts: WorkoutEntry[]): WorkoutEntry | null {
+  const sorted = [...workouts]
+    .filter(
+      (w) =>
+        w.sport === 'home' &&
+        w.homeExercises &&
+        w.homeExercises.some((ex) => ex.sets.some((s) => s.completed))
+    )
+    .sort((a, b) => b.timestamp - a.timestamp);
+  return sorted[0] ?? null;
+}
+
+

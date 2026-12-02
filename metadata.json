@@ -1,0 +1,6 @@
+{
+  "name": "Trénink & Rovnováha 3.0",
+  "description": "Osobní tréninkový deník, anatomická analýza zátěže a inteligentní sledování regenerace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

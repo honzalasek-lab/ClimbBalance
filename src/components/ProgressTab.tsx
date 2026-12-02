@@ -1,0 +1,691 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Info,
+  Pencil,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { AnatomyMap } from './AnatomyMap';
+import { ExerciseProgressCard } from './ExerciseProgressCard';
+import { SYMPTOM_AREA_LABELS } from '../data/physiology';
+import {
+  AnatomyMapMode,
+  AppDataState,
+  JointTendonId,
+  JointTendonStats,
+  MuscleGroupId,
+  MuscleStats,
+  SportType,
+  WeeklyAuTrend,
+  WorkoutEntry,
+} from '../types/training';
+import {
+  analyzeSymptomObservations,
+  buildLongitudinalTimeline,
+  formatCzShortDate,
+  generateAiExportSummary,
+  getClimbingGripLabel,
+  getDailyLoadSeries,
+  getFeelingLabel,
+  getRollingWorkouts,
+  getSportLabel,
+  getSupportLevelLabel,
+} from '../utils/calculations';
+
+interface ProgressTabProps {
+  state: AppDataState;
+  periodDays: 7 | 30 | 90 | 365;
+  onPeriodDaysChange: (days: 7 | 30 | 90 | 365) => void;
+  muscleStats: Record<MuscleGroupId, MuscleStats>;
+  jointStats: Record<JointTendonId, JointTendonStats>;
+  weeklyAuTrend: WeeklyAuTrend;
+  nowMs: number;
+  onSelectMuscle: (id: MuscleGroupId) => void;
+  onSelectJoint: (id: JointTendonId) => void;
+  onEditWorkout: (workout: WorkoutEntry) => void;
+  onDeleteWorkout: (workoutId: string) => void;
+  onOpenGeminiCoach: () => void;
+}
+
+type PeriodDays = 7 | 30 | 90 | 365;
+type ChartMetric = 'units' | 'hours' | 'au';
+type ProgressChartKind = 'by_sport' | 'timeline_au';
+
+const SPORT_ORDER: SportType[] = ['climbing', 'badminton', 'home', 'cycling'];
+const SPORT_COLORS: Record<SportType, string> = {
+  climbing: '#F59E0B',
+  badminton: '#34D399',
+  home: '#A8C7FA',
+  cycling: '#F472B6',
+};
+
+export const ProgressTab: React.FC<ProgressTabProps> = ({
+  state,
+  periodDays,
+  onPeriodDaysChange,
+  muscleStats,
+  jointStats,
+  weeklyAuTrend,
+  nowMs,
+  onSelectMuscle,
+  onSelectJoint,
+  onEditWorkout,
+  onDeleteWorkout,
+  onOpenGeminiCoach,
+}) => {
+  const [chartKind, setChartKind] = useState<ProgressChartKind>('by_sport');
+  const [chartMetric, setChartMetric] = useState<ChartMetric>('au');
+  const [mapMode, setMapMode] = useState<AnatomyMapMode>('volume_7d');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [copiedAi, setCopiedAi] = useState(false);
+  const [selectedTimelineIdx, setSelectedTimelineIdx] = useState<number | null>(null);
+  const [showPatternInfo, setShowPatternInfo] = useState(false);
+  const [showTimelineList, setShowTimelineList] = useState(false);
+
+  const workoutsInPeriod = getRollingWorkouts(state.workouts, periodDays, nowMs);
+  const totalMinutes = workoutsInPeriod.reduce((a, w) => a + w.durationMin, 0);
+  const totalAu = workoutsInPeriod.reduce((a, w) => a + w.au, 0);
+  const weeks = periodDays / 7;
+  const weeklyRegularity = (workoutsInPeriod.length / weeks).toFixed(1);
+
+  const sportMetrics: Record<SportType, { units: number; hours: number; au: number }> = {
+    climbing: { units: 0, hours: 0, au: 0 },
+    badminton: { units: 0, hours: 0, au: 0 },
+    home: { units: 0, hours: 0, au: 0 },
+    cycling: { units: 0, hours: 0, au: 0 },
+  };
+
+  for (const w of workoutsInPeriod) {
+    sportMetrics[w.sport].units += 1;
+    sportMetrics[w.sport].hours += w.durationMin / 60;
+    sportMetrics[w.sport].au += w.au;
+  }
+
+  const maxChartVal = Math.max(
+    1,
+    ...SPORT_ORDER.map((sp) => sportMetrics[sp][chartMetric])
+  );
+
+  // Timeline bar chart series (7 days or 14 days for compact visual)
+  const timelineDaysCount = periodDays === 7 ? 7 : 14;
+  const dailySeries = useMemo(
+    () => getDailyLoadSeries(state.workouts, timelineDaysCount, nowMs),
+    [state.workouts, timelineDaysCount, nowMs]
+  );
+  const maxDailyAu = Math.max(100, ...dailySeries.map((d) => d.au));
+  const activeTimelineDay =
+    selectedTimelineIdx !== null
+      ? dailySeries[selectedTimelineIdx]
+      : dailySeries[dailySeries.length - 1];
+
+  // Top 3 least loaded muscle groups over selected period
+  const underloadedMuscles = useMemo(() => {
+    return Object.values(muscleStats)
+      .sort((a, b) => a.weightedVolumePeriod - b.weightedVolumePeriod)
+      .slice(0, 3);
+  }, [muscleStats]);
+
+  // Supplement adherence in period
+  const cutoffMs = nowMs - periodDays * 24 * 3600 * 1000;
+  const supEntries = Object.entries(state.supplements).filter(([dateStr]) => {
+    const ms = new Date(`${dateStr}T12:00:00`).getTime();
+    return ms >= cutoffMs;
+  });
+  const supTotals = {
+    creatine: supEntries.filter(([, s]) => s.creatine).length,
+    vitaminD3: supEntries.filter(([, s]) => s.vitaminD3).length,
+    magnesium: supEntries.filter(([, s]) => s.magnesium).length,
+    omega3: supEntries.filter(([, s]) => s.omega3).length,
+  };
+
+  const symptomObservations = analyzeSymptomObservations(state);
+  const timeline = buildLongitudinalTimeline(state, Math.min(periodDays, 30));
+
+  const handleCopyAiExport = async () => {
+    const summary = generateAiExportSummary(state, periodDays);
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedAi(true);
+      window.setTimeout(() => setCopiedAi(false), 2500);
+    } catch {
+      handleDownloadAiExport();
+    }
+  };
+
+  const handleDownloadAiExport = () => {
+    const summary = generateAiExportSummary(state, periodDays);
+    const blob = new Blob([summary], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `trenink-rovnovaha-ai-prehled-${periodDays}d.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Period Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-[#171B1F] p-1 border border-white/[0.07] w-full sm:w-auto">
+          {(
+            [
+              { days: 7, label: '7 dní' },
+              { days: 30, label: '30 dní' },
+              { days: 90, label: '90 dní' },
+              { days: 365, label: 'Rok' },
+            ] as { days: PeriodDays; label: string }[]
+          ).map((p) => (
+            <button
+              key={p.days}
+              type="button"
+              onClick={() => onPeriodDaysChange(p.days)}
+              className={`min-h-[42px] rounded-xl px-4 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                periodDays === p.days
+                  ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
+                  : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenGeminiCoach}
+            className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#A8C7FA] px-3.5 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB] whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4" />
+            Probrat s Gemini
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyAiExport}
+            className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#1E252D] border border-white/[0.08] px-3.5 text-xs font-semibold text-[#A8C7FA] hover:bg-[#27303A] whitespace-nowrap"
+          >
+            {copiedAi ? <Check className="w-4 h-4 text-[#4ADE80]" /> : <Copy className="w-4 h-4" />}
+            {copiedAi ? 'Zkopírováno' : 'Export pro AI'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadAiExport}
+            aria-label="Stáhnout AI přehled jako soubor"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-[#1E252D] border border-white/[0.08] text-[#CBD5E1] hover:bg-[#27303A]"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
+          <div className="text-xs text-[#9BA3AF]">Počet jednotek</div>
+          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+            {workoutsInPeriod.length}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
+          <div className="text-xs text-[#9BA3AF]">Odtrénovaný čas</div>
+          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+            {(totalMinutes / 60).toFixed(1)} h
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
+          <div className="text-xs text-[#9BA3AF]">Týdenní pravidelnost</div>
+          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#E6E9ED]">
+            {weeklyRegularity} / týd.
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[#171B1F] border border-white/[0.07] p-4">
+          <div className="text-xs text-[#9BA3AF]">Kumulovaná zátěž (min × RPE)</div>
+          <div className="mt-1 text-2xl font-bold font-mono-tabular text-[#A8C7FA]">
+            {totalAu} AU
+          </div>
+          {periodDays === 7 && weeklyAuTrend.deltaPct !== null && (
+            <div
+              className={`mt-0.5 text-[11px] font-mono-tabular ${
+                weeklyAuTrend.isSpike ? 'text-[#FBBF24] font-semibold' : 'text-[#9BA3AF]'
+              }`}
+            >
+              {weeklyAuTrend.deltaPct > 0 ? '+' : ''}
+              {weeklyAuTrend.deltaPct} % vs 4týd. průměr
+              {weeklyAuTrend.isSpike ? ' · skok!' : ''}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Home Strength Exercise Progression Chart */}
+      <ExerciseProgressCard
+        workouts={state.workouts}
+        periodDays={periodDays}
+        onSwitchPeriod={onPeriodDaysChange}
+      />
+
+      {/* Main Split: Anatomy Map + Dual-Type Charts & Underloaded Muscles */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Anatomy Map (7 cols) */}
+        <section className="lg:col-span-7 rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#E6E9ED]">
+              Anatomická analýza zátěže
+            </h2>
+            <p className="text-[11px] text-[#9BA3AF]">
+              Jednotka „v.s.“ = vážené série (přímé série × 1,0 + nepřímé zapojení ze sportů)
+            </p>
+          </div>
+
+          <AnatomyMap
+            mode={mapMode}
+            onModeChange={setMapMode}
+            muscleStats={muscleStats}
+            jointStats={jointStats}
+            periodDays={periodDays}
+            onSelectMuscle={onSelectMuscle}
+            onSelectJoint={onSelectJoint}
+          />
+
+          {/* Period Balance: Least loaded muscles */}
+          <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-2">
+            <div className="text-xs font-semibold text-[#E6E9ED]">
+              Nejméně zatížené partie{' '}
+              {periodDays === 365 ? 'za poslední rok' : `za posledních ${periodDays} dní`}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {underloadedMuscles.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onSelectMuscle(m.id)}
+                  className="rounded-xl bg-[#171B1F] border border-white/[0.06] px-2.5 py-2 text-left hover:border-[#A8C7FA]/40 transition-colors"
+                >
+                  <div className="text-[11px] font-medium text-[#E6E9ED] truncate">{m.name}</div>
+                  <div className="font-mono-tabular text-[11px] text-[#5D8466] font-semibold">
+                    {m.weightedVolumePeriod} v.s.
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Right Column (5 cols): 2-Type Switchable Charts + Supplements */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Switchable Chart Card (2 Types: Podle sportů vs Denní průběh AU) */}
+          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06] w-full">
+                <button
+                  type="button"
+                  onClick={() => setChartKind('by_sport')}
+                  className={`min-h-[36px] rounded-lg px-2 text-xs font-medium transition-colors ${
+                    chartKind === 'by_sport'
+                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
+                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                  }`}
+                >
+                  Podle sportů
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartKind('timeline_au')}
+                  className={`min-h-[36px] rounded-lg px-2 text-xs font-medium transition-colors ${
+                    chartKind === 'timeline_au'
+                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
+                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                  }`}
+                >
+                  Denní průběh (AU)
+                </button>
+              </div>
+            </div>
+
+            {chartKind === 'by_sport' ? (
+              <div className="space-y-3.5">
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06]">
+                  {(
+                    [
+                      { id: 'units', label: 'Jednotky' },
+                      { id: 'hours', label: 'Hodiny' },
+                      { id: 'au', label: 'AU' },
+                    ] as { id: ChartMetric; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setChartMetric(m.id)}
+                      className={`min-h-[34px] rounded-lg px-2 text-xs font-medium ${
+                        chartMetric === m.id
+                          ? 'bg-[#1E252D] text-[#A8C7FA] font-semibold'
+                          : 'text-[#9BA3AF]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-3">
+                  {SPORT_ORDER.map((sp) => {
+                    const raw = sportMetrics[sp][chartMetric];
+                    const pct = Math.round((raw / maxChartVal) * 100);
+                    const formatted =
+                      chartMetric === 'hours' ? `${raw.toFixed(1)} h` : Math.round(raw);
+                    return (
+                      <div key={sp} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-[#E6E9ED]">{getSportLabel(sp)}</span>
+                          <span className="font-mono-tabular text-[#CBD5E1]">{formatted}</span>
+                        </div>
+                        <div className="h-3 w-full rounded-full bg-[#111518] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${Math.max(raw > 0 ? 4 : 0, pct)}%`,
+                              backgroundColor: SPORT_COLORS[sp],
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-[11px] text-[#9BA3AF]">
+                  Posledních {timelineDaysCount} dní · klepni na den pro detail
+                </div>
+                <div className="flex items-end justify-between gap-1 h-32 pt-2">
+                  {dailySeries.map((day, idx) => {
+                    const heightPct =
+                      day.au > 0 ? Math.max(10, Math.round((day.au / maxDailyAu) * 100)) : 4;
+                    const barColor = day.dominantSport
+                      ? SPORT_COLORS[day.dominantSport]
+                      : 'rgba(255,255,255,0.12)';
+                    const isSelected = activeTimelineDay?.date === day.date;
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        onClick={() => setSelectedTimelineIdx(idx)}
+                        className="flex-1 h-full flex flex-col items-center justify-end gap-1 focus:outline-none"
+                      >
+                        <div className="w-full flex-1 flex items-end justify-center">
+                          <div
+                            className={`w-full max-w-[20px] rounded-t-md transition-all ${
+                              isSelected ? 'ring-2 ring-white/80' : 'opacity-90'
+                            }`}
+                            style={{
+                              height: `${heightPct}%`,
+                              backgroundColor: barColor,
+                            }}
+                          />
+                        </div>
+                        <span
+                          className={`text-[9px] font-mono-tabular ${
+                            isSelected ? 'text-[#E6E9ED] font-semibold' : 'text-[#9BA3AF]'
+                          }`}
+                        >
+                          {timelineDaysCount <= 7 || idx % 2 === 0 ? day.shortDay : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeTimelineDay && (
+                  <div className="flex items-center justify-between rounded-xl bg-[#111518] px-3 py-2 text-xs">
+                    <span className="text-[#9BA3AF]">
+                      {formatCzShortDate(activeTimelineDay.date)}
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                      {activeTimelineDay.au > 0
+                        ? `${activeTimelineDay.minutes} min · ${activeTimelineDay.au} AU`
+                        : 'Odpočinek'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Supplement Adherence */}
+          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#E6E9ED]">
+                Pravidelnost suplementace
+              </h2>
+              <span className="text-xs font-mono-tabular text-[#9BA3AF]">
+                {supEntries.length}/{periodDays} dnů
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
+                <span className="text-[#CBD5E1]">Kreatin</span>
+                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                  {supTotals.creatine}×
+                </span>
+              </div>
+              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
+                <span className="text-[#CBD5E1]">Vitamin D3</span>
+                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                  {supTotals.vitaminD3}×
+                </span>
+              </div>
+              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
+                <span className="text-[#CBD5E1]">Hořčík</span>
+                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                  {supTotals.magnesium}×
+                </span>
+              </div>
+              <div className="rounded-xl bg-[#111518] p-3 flex justify-between">
+                <span className="text-[#CBD5E1]">Omega-3</span>
+                <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                  {supTotals.omega3}×
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Longitudinal Joint/Tendon Observations & Collapsible Timeline */}
+      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-0.5">
+            <h2 className="text-base font-semibold text-[#E6E9ED]">
+              Vývoj obtíží a ranních check-inů
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowPatternInfo((v) => !v)}
+              aria-label="Informace ke sledování vzorců"
+              className="min-h-[44px] min-w-[44px] -my-2 flex items-center justify-center rounded-xl text-[#9BA3AF] hover:text-[#E6E9ED] hover:bg-white/[0.04]"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
+          {timeline.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowTimelineList((v) => !v)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#A8C7FA] min-h-[36px]"
+            >
+              {showTimelineList ? 'Skrýt osu' : 'Denní osa'}
+              {showTimelineList ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {showPatternInfo && (
+          <p className="rounded-xl bg-[#111518] px-3 py-2 text-xs text-[#9BA3AF] leading-relaxed">
+            Aplikace sleduje vzorce mezi zátěží a následnou ranní citlivostí. Časová souvislost
+            sama o sobě neprokazuje příčinu bolesti.
+          </p>
+        )}
+
+        {symptomObservations.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {symptomObservations.map((obs) => (
+              <div
+                key={obs.area}
+                className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-1"
+              >
+                <div className="text-xs font-semibold text-[#FBBF24]">
+                  {obs.areaLabel} ({obs.occurrences30d}× za 30 dní)
+                </div>
+                <p className="text-xs text-[#CBD5E1] leading-relaxed">{obs.summary}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[#9BA3AF]">
+            V posledních 30 dnech nebyly opakované kloubní obtíže.
+          </p>
+        )}
+
+        {showTimelineList && timeline.length > 0 && (
+          <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.05]">
+            {timeline.slice(0, 10).map((dayItem) => (
+              <div key={dayItem.date} className="px-4 py-3 text-xs space-y-1">
+                <div className="flex items-center justify-between font-semibold text-[#E6E9ED]">
+                  <span>{formatCzShortDate(dayItem.date)}</span>
+                  {dayItem.checkIn ? (
+                    <span
+                      className={
+                        dayItem.checkIn.status === 'pain'
+                          ? 'text-[#F87171]'
+                          : dayItem.checkIn.status === 'sensitive'
+                            ? 'text-[#FBBF24]'
+                            : 'text-[#4ADE80]'
+                      }
+                    >
+                      Ráno:{' '}
+                      {dayItem.checkIn.status === 'ok'
+                        ? 'V pořádku'
+                        : dayItem.checkIn.affectedAreas
+                            .map(
+                              (a) =>
+                                `${SYMPTOM_AREA_LABELS[a.area]} (${
+                                  a.severity === 'pain' ? 'bolí' : 'citlivé'
+                                })`
+                            )
+                            .join(', ')}{' '}
+                      · Spánek {dayItem.checkIn.sleepHours} h
+                    </span>
+                  ) : (
+                    <span className="text-[#64748B]">Check-in nevyplněn</span>
+                  )}
+                </div>
+                {dayItem.workouts.length > 0 && (
+                  <div className="text-[#9BA3AF]">
+                    Tréninky:{' '}
+                    {dayItem.workouts
+                      .map((w) => `${getSportLabel(w.sport)} ${w.durationMin} min (RPE ${w.rpe})`)
+                      .join(' · ')}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Activity History (Edit & Delete) */}
+      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+        <h2 className="text-base font-semibold text-[#E6E9ED]">
+          Historie aktivit ({workoutsInPeriod.length})
+        </h2>
+
+        {workoutsInPeriod.length === 0 ? (
+          <p className="text-xs text-[#9BA3AF]">V tomto období nejsou žádné záznamy.</p>
+        ) : (
+          <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.05]">
+            {workoutsInPeriod.map((w) => (
+              <div
+                key={w.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#E6E9ED]">
+                    <span>{getSportLabel(w.sport)}</span>
+                    <span className="text-xs font-normal font-mono-tabular text-[#9BA3AF]">
+                      · {formatCzShortDate(w.date)}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#9BA3AF]">
+                    {w.durationMin} min · RPE {w.rpe} · {w.au} AU · {getFeelingLabel(w.feeling)}
+                    {w.climbingDetails?.gripType && w.climbingDetails.gripType !== 'mixed'
+                      ? ` · ${getClimbingGripLabel(w.climbingDetails.gripType)}`
+                      : ''}
+                    {w.homeExercises
+                      ?.filter((ex) => ex.supportLevel)
+                      .map((ex) => ` · ${ex.name.split(' (')[0]} (${getSupportLevelLabel(ex.supportLevel)})`)
+                      .join('')}
+                    {w.note ? ` · ${w.note}` : ''}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onEditWorkout(w)}
+                    aria-label="Upravit aktivitu"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#1E252D] px-3 text-xs font-medium text-[#E6E9ED] hover:bg-[#28313B]"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Upravit
+                  </button>
+
+                  {confirmDeleteId === w.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteWorkout(w.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="min-h-[40px] rounded-xl bg-[#EF4444] px-3 text-xs font-semibold text-white"
+                      >
+                        Smazat
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="min-h-[40px] rounded-xl bg-[#222830] px-2.5 text-xs text-[#CBD5E1]"
+                      >
+                        Zrušit
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(w.id)}
+                      aria-label="Smazat aktivitu"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#1E252D] text-[#F87171] hover:bg-[#2A1B1C]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
