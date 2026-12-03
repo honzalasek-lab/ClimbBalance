@@ -62,56 +62,58 @@ export const SportVectorIcon: React.FC<SportVectorIconProps> = ({
           aria-hidden="true"
           className={className}
         >
-          {/* Subtle rock wall backing on the right */}
+          {/* Upper & lower climbing rope */}
           <path
-            d="M19.8 3.2C20.6 10.5 23.3 17.5 26 28.8H28.2V3.2H19.8Z"
+            d="M18.6 15Q23.5 11.8 25.8 4.4"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16.6 20.8V28.2"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+          />
+          {/* Head */}
+          <circle cx="15" cy="6.2" r="2.1" fill="currentColor" />
+          {/* Left raised bent arm */}
+          <path
+            d="M13.2 11.4L9.2 13.7L6.7 9.9"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Right reaching arm */}
+          <path
+            d="M16.6 11.6L21.6 5.6"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          {/* Upper torso with crisp flat waist edge */}
+          <path
+            d="M12.8 11.2C12.8 10 17.2 10 17.2 11.2V16H12.8Z"
             fill="currentColor"
-            fillOpacity="0.11"
           />
-          {/* Graceful curved climbing wall edge */}
+          {/* Pelvis below crisp waist gap */}
           <path
-            d="M19.8 3.2C20.6 10.5 23.3 17.5 26 28.8"
+            d="M12.8 17.5H17.4V19.3L14.8 20.1L12.8 19.1Z"
+            fill="currentColor"
+          />
+          {/* Extended left leg */}
+          <path
+            d="M14 18.7L9.8 26.4"
             stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="2.8"
             strokeLinecap="round"
           />
-          {/* Climber head */}
-          <circle cx="8.8" cy="10.8" r="2.1" fill="currentColor" />
-          {/* Long reaching arm up to high hold */}
+          {/* High-stepping bent right leg */}
           <path
-            d="M11.8 13L20.4 7.7"
+            d="M16 18.7L20.2 17.1L21.8 22.2"
             stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-          {/* Leaning athletic torso */}
-          <path
-            d="M11.8 13Q13.8 15.8 16.2 18"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          {/* Lower arm bent back toward hip/chalk bag */}
-          <path
-            d="M11.2 13.6L10.4 18.4L14.6 19"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* High-step bent leg braced on wall */}
-          <path
-            d="M16.2 18L21 17.2L21.5 21.6L24 21.4"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Extended lower leg planted on wall */}
-          <path
-            d="M16 18.3L22.2 27.6L25.1 26.9"
-            stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />

@@ -34,6 +34,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
   const [externalQuestion, setExternalQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -90,6 +91,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     setMessages(nextMessages);
     setInput('');
     setErrorMsg(null);
+    setBackendUnavailable(false);
     setLoading(true);
 
     try {
@@ -101,9 +103,10 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
           trainingContext: fullExportContext,
         }),
       });
+      const contentType = res.headers.get('content-type') || '';
       const rawText = await res.text();
       let data: { reply?: string; error?: string } = {};
-      if (rawText) {
+      if (rawText && !contentType.includes('text/html')) {
         try {
           data = JSON.parse(rawText) as { reply?: string; error?: string };
         } catch {
@@ -111,9 +114,10 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
         }
       }
 
-      if (res.status === 404 || res.status === 405) {
+      if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
+        setBackendUnavailable(true);
         throw new Error(
-          'Vestavěný AI chat vyžaduje běžící backend server (na statickém webu není dostupný).'
+          'Vestavěný AI chat běží jen ve verzi s backend serverem (na sdíleném/statickém webu nebo v offline PWA bez serveru není dostupný).'
         );
       }
 
@@ -246,33 +250,70 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
               )}
 
               {errorMsg && (
-                <div className="rounded-2xl bg-[#2A1B1C] border border-[#EF4444]/35 p-3.5 text-xs text-[#FECACA] space-y-2">
+                <div className="rounded-2xl bg-[#2A1B1C] border border-[#EF4444]/35 p-3.5 text-xs text-[#FECACA] space-y-2.5">
                   <div>
                     <div className="font-semibold">Spojení se nezdařilo</div>
-                    <div className="mt-0.5">{errorMsg}</div>
+                    <div className="mt-0.5 leading-relaxed">{errorMsg}</div>
+                    {backendUnavailable && (
+                      <div className="mt-1 text-[11px] text-[#E2E8F0]">
+                        Tip: Otevři níže ChatGPT nebo Claude (rovnou předvyplní dotaz i data), případně
+                        přepni preferovanou AI v Nastavení.
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyToClipboard(
-                          messages[messages.length - 1]?.role === 'user'
-                            ? messages[messages.length - 1].text
-                            : undefined
-                        )
-                      }
-                      className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
-                    >
-                      <Copy className="w-3.5 h-3.5 text-[#A8C7FA]" />
-                      Zkopírovat dotaz i data
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onOpenAiSettings}
-                      className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#A8C7FA]"
-                    >
-                      Změnit AI v nastavení
-                    </button>
+                    {(() => {
+                      const lastUserQuestion =
+                        messages[messages.length - 1]?.role === 'user'
+                          ? messages[messages.length - 1].text
+                          : undefined;
+                      const compactPrompt = generateCompactAiPrompt(state, lastUserQuestion);
+                      const chatGptHref = buildAiLaunchUrl('chatgpt', undefined, compactPrompt);
+                      const geminiHref = buildAiLaunchUrl('gemini_web', undefined, compactPrompt);
+                      return (
+                        <>
+                          {chatGptHref && (
+                            <a
+                              href={chatGptHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => copyToClipboard(lastUserQuestion, 'ChatGPT')}
+                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-[11px] font-semibold text-[#062E6F]"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              Otevřít ChatGPT (s daty)
+                            </a>
+                          )}
+                          {geminiHref && (
+                            <a
+                              href={geminiHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => copyToClipboard(lastUserQuestion, 'Gemini')}
+                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 text-[#A8C7FA]" />
+                              Zkopírovat &amp; otevřít Gemini
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(lastUserQuestion)}
+                            className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
+                          >
+                            <Copy className="w-3.5 h-3.5 text-[#A8C7FA]" />
+                            Zkopírovat dotaz i data
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onOpenAiSettings}
+                            className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#A8C7FA]"
+                          >
+                            Změnit AI v nastavení
+                          </button>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               )}

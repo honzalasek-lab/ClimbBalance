@@ -13,7 +13,10 @@ import {
   Sun,
   TrendingUp,
 } from 'lucide-react';
-import climberHeroBanner from '../assets/images/climber_hero_banner_1796244277582.jpg';
+import heroActiveDaylight from '../assets/images/hero_active_daylight_1796311704457.jpg';
+import heroCautionAfternoon from '../assets/images/hero_caution_afternoon_1796311704142.jpg';
+import heroConservativeEvening from '../assets/images/hero_conservative_evening_1796311704696.jpg';
+import heroReadyMorning from '../assets/images/hero_ready_morning_1796311702770.jpg';
 import sportBadmintonImg from '../assets/images/sport_badminton_1796244675307.jpg';
 import sportClimbingImg from '../assets/images/sport_climbing_1796244673766.jpg';
 import sportCyclingImg from '../assets/images/sport_cycling_1796244675214.jpg';
@@ -76,6 +79,28 @@ const LEVEL_SEGMENTS: Record<'low' | 'moderate' | 'high', number> = {
   high: 3,
 };
 
+const HERO_BY_STATUS: Record<
+  RecoverySummary['overallLevel'],
+  { image: string; objectPositionClass: string }
+> = {
+  ready: {
+    image: heroReadyMorning,
+    objectPositionClass: 'object-[72%_34%]',
+  },
+  active: {
+    image: heroActiveDaylight,
+    objectPositionClass: 'object-[74%_36%]',
+  },
+  caution: {
+    image: heroCautionAfternoon,
+    objectPositionClass: 'object-[68%_58%]',
+  },
+  conservative: {
+    image: heroConservativeEvening,
+    objectPositionClass: 'object-[72%_52%]',
+  },
+};
+
 export const OverviewTab: React.FC<OverviewTabProps> = ({
   workouts,
   settings,
@@ -99,7 +124,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const [showSupplementsInfo, setShowSupplementsInfo] = useState(false);
   const [chartType, setChartType] = useState<OverviewChartType>('daily_rhythm');
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
+  const [failedHeroLevels, setFailedHeroLevels] = useState<
+    Partial<Record<RecoverySummary['overallLevel'], boolean>>
+  >({});
   const [failedQuickImages, setFailedQuickImages] = useState<Partial<Record<SportType, boolean>>>({});
 
   const workouts7d = getRollingWorkouts(workouts, 7, nowMs);
@@ -159,30 +186,33 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
   const statusScrimGradient =
     recovery.overallLevel === 'conservative'
-      ? 'from-[#26090C]/92 via-[#4A1217]/68 to-[#DC2626]/32'
+      ? 'from-[#26090C]/90 via-[#4A1217]/58 to-[#DC2626]/20'
       : recovery.overallLevel === 'caution'
-        ? 'from-[#231206]/92 via-[#43200A]/68 to-[#EA580C]/30'
+        ? 'from-[#231206]/90 via-[#43200A]/58 to-[#EA580C]/20'
         : recovery.overallLevel === 'active'
-          ? 'from-[#142005]/92 via-[#2A4209]/68 to-[#84CC16]/32'
-          : 'from-[#051D0E]/92 via-[#0B3B1E]/68 to-[#15803D]/35';
+          ? 'from-[#142005]/90 via-[#2A4209]/58 to-[#84CC16]/18'
+          : 'from-[#051D0E]/90 via-[#0B3B1E]/58 to-[#15803D]/20';
 
   const statusBottomGradient =
     recovery.overallLevel === 'conservative'
-      ? 'from-[#1F070A]/90 via-[#7F1D1D]/25 to-transparent'
+      ? 'from-[#1F070A]/88 via-[#7F1D1D]/20 to-transparent'
       : recovery.overallLevel === 'caution'
-        ? 'from-[#1C0E05]/90 via-[#7C2D12]/22 to-transparent'
+        ? 'from-[#1C0E05]/88 via-[#7C2D12]/18 to-transparent'
         : recovery.overallLevel === 'active'
-          ? 'from-[#111B04]/90 via-[#4D7C0F]/24 to-transparent'
-          : 'from-[#04180B]/90 via-[#14532D]/25 to-transparent';
+          ? 'from-[#111B04]/88 via-[#4D7C0F]/18 to-transparent'
+          : 'from-[#04180B]/88 via-[#14532D]/20 to-transparent';
 
   const statusColorBlend =
     recovery.overallLevel === 'conservative'
-      ? 'bg-[#EF4444]/35'
+      ? 'bg-[#EF4444]/22'
       : recovery.overallLevel === 'caution'
-        ? 'bg-[#F97316]/32'
+        ? 'bg-[#F97316]/20'
         : recovery.overallLevel === 'active'
-          ? 'bg-[#A3E635]/30'
-          : 'bg-[#16A34A]/36';
+          ? 'bg-[#A3E635]/20'
+          : 'bg-[#16A34A]/22';
+
+  const heroMedia = HERO_BY_STATUS[recovery.overallLevel];
+  const heroImageFailed = Boolean(failedHeroLevels[recovery.overallLevel]);
 
   // Gauge arc computation (orientation readiness visual — NOT biological recovery %)
   const gaugeScore = useMemo(() => {
@@ -294,12 +324,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             {!heroImageFailed && (
               <>
                 <img
-                  src={climberHeroBanner}
+                  key={recovery.overallLevel}
+                  src={heroMedia.image}
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  onError={() => setHeroImageFailed(true)}
-                  className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-[76%_32%] opacity-65 sm:opacity-70"
+                  onError={() =>
+                    setFailedHeroLevels((prev) => ({ ...prev, [recovery.overallLevel]: true }))
+                  }
+                  className={`pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-70 sm:opacity-75 transition-opacity duration-300 ${heroMedia.objectPositionClass}`}
                 />
                 <div
                   aria-hidden="true"

@@ -145,33 +145,43 @@ async function startServer() {
       let lastError: unknown = null;
 
       for (const modelName of modelsToTry) {
-        try {
-          response = await ai.models.generateContent({
-            model: modelName,
-            contents,
-            config: {
-              systemInstruction,
-              ...(modelName === 'gemini-4-hydrogen'
-                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                : {}),
-            },
-          });
-          if (response.text?.trim()) {
-            break;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            response = await ai.models.generateContent({
+              model: modelName,
+              contents,
+              config: {
+                systemInstruction,
+                ...(modelName === 'gemini-4-hydrogen'
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : {}),
+              },
+            });
+            if (response.text?.trim()) {
+              break;
+            }
+          } catch (err) {
+            lastError = err;
+            const errStatus =
+              typeof err === 'object' &&
+              err !== null &&
+              'status' in err &&
+              typeof (err as { status?: number }).status === 'number'
+                ? (err as { status: number }).status
+                : 500;
+            // Stop immediately on auth or bad-request errors
+            if (errStatus === 400 || errStatus === 401 || errStatus === 403) {
+              throw err;
+            }
+            if (attempt === 0 && (errStatus === 503 || errStatus === 429 || errStatus >= 500)) {
+              await new Promise((resolve) => setTimeout(resolve, 450));
+              continue;
+            }
           }
-        } catch (err) {
-          lastError = err;
-          const errStatus =
-            typeof err === 'object' &&
-            err !== null &&
-            'status' in err &&
-            typeof (err as { status?: number }).status === 'number'
-              ? (err as { status: number }).status
-              : 500;
-          // Only fall back on transient overload / model-not-found errors; stop immediately on auth errors
-          if (errStatus === 400 || errStatus === 401 || errStatus === 403) {
-            throw err;
-          }
+          break;
+        }
+        if (response?.text?.trim()) {
+          break;
         }
       }
 
@@ -246,7 +256,7 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
         res.sendFile(indexHtml);
