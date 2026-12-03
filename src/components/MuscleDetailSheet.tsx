@@ -246,8 +246,27 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
               </div>
               <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
                 <div className="text-[11px] text-[#9BA3AF]">Zátěž šlach (48 h)</div>
-                <div className="mt-1 text-xl font-bold font-mono-tabular text-[#E6E9ED]">
+                <div
+                  className={`mt-1 text-xl font-bold font-mono-tabular ${
+                    joint.loadZone48h === 'high'
+                      ? 'text-[#EB5C52]'
+                      : joint.loadZone48h === 'moderate'
+                        ? 'text-[#EF9D3E]'
+                        : joint.loadZone48h === 'light'
+                          ? 'text-[#E0BE5E]'
+                          : 'text-[#4ADE80]'
+                  }`}
+                >
                   {joint.recentLoad48h}/100
+                </div>
+                <div className="text-[11px] text-[#9BA3AF]">
+                  {joint.loadZone48h === 'high'
+                    ? 'Přetížení (48–72 h)'
+                    : joint.loadZone48h === 'moderate'
+                      ? 'Výrazná zátěž'
+                      : joint.loadZone48h === 'light'
+                        ? 'Mírná zátěž'
+                        : 'Klidový stav'}
                 </div>
               </div>
               <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">

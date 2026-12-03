@@ -93,6 +93,30 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
               <li key={i}>• {rec}</li>
             ))}
           </ul>
+          <div className="mt-3 pt-3 border-t border-white/[0.1] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-xl bg-[#0E1113]/55 border border-white/[0.07] p-2.5 space-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#9BA3AF]">Pauza na regeneraci</span>
+                <span className="font-mono-tabular font-bold text-[#E6E9ED]">
+                  {recovery.pauseRecommendation.windowHoursLabel}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#CBD5E1] leading-snug">
+                {recovery.pauseRecommendation.detail}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#0E1113]/55 border border-white/[0.07] p-2.5 space-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#9BA3AF]">Spánek pro regeneraci</span>
+                <span className="font-mono-tabular font-bold text-[#A8C7FA]">
+                  Cíl {recovery.sleepAssessment.recommendedLabel}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#CBD5E1] leading-snug">
+                {recovery.sleepAssessment.detail}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* 3 Pillar Cards: Grip, Legs, Overall Fatigue */}
@@ -127,7 +151,9 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
               {recovery.neuromuscularAndSystemic.label}
             </div>
             <p className="text-xs text-[#9BA3AF] leading-relaxed">
-              Spánek: {recovery.neuromuscularAndSystemic.latestSleep ?? '—'} h · Únava:{' '}
+              Spánek: {recovery.neuromuscularAndSystemic.latestSleep ?? '—'} h (norma{' '}
+              {String(recovery.sleepAssessment.baselineHours).replace('.', ',')} h) · Cíl{' '}
+              {recovery.sleepAssessment.recommendedLabel} · Únava:{' '}
               {recovery.neuromuscularAndSystemic.latestFatigue ?? '—'}/5
             </p>
           </div>
@@ -208,39 +234,57 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-4 space-y-2">
             <h4 className="text-sm font-semibold text-[#E6E9ED]">
-              Ranní stav kloubů a šlach
+              Stav kloubů a šlach (48 h + check-in)
             </h4>
             <div className="space-y-1.5">
-              {Object.values(jointStats).map((j) => (
-                <button
-                  key={j.id}
-                  type="button"
-                  onClick={() => onSelectJoint(j.id)}
-                  className="w-full min-h-[40px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/[0.04] transition-colors text-left"
-                >
-                  <span className="text-[#E6E9ED] font-medium">{j.name}</span>
-                  <span
-                    className={`font-medium ${
-                      j.checkInStatus === 'pain'
-                        ? 'text-[#F87171]'
-                        : j.checkInStatus === 'sensitive'
-                          ? 'text-[#FBBF24]'
-                          : j.checkInStatus === 'ok'
-                            ? 'text-[#4ADE80]'
-                            : 'text-[#9BA3AF]'
-                    }`}
+              {Object.values(jointStats).map((j) => {
+                const loadZone =
+                  j.loadZone48h ??
+                  (j.recentLoad48h >= 70
+                    ? 'high'
+                    : j.recentLoad48h >= 40
+                      ? 'moderate'
+                      : j.recentLoad48h >= 15
+                        ? 'light'
+                        : 'rested');
+
+                let colorClass = 'text-[#9BA3AF]';
+                let statusText = 'Nevyplněno';
+
+                if (j.checkInStatus === 'pain') {
+                  colorClass = 'text-[#EB5C52]';
+                  statusText = 'Bolí';
+                } else if (j.checkInStatus === 'sensitive') {
+                  colorClass = j.recentLoad48h >= 50 ? 'text-[#EB5C52]' : 'text-[#EF9D3E]';
+                  statusText = j.recentLoad48h >= 50 ? 'Citlivé + zátěž' : 'Citlivé';
+                } else if (loadZone === 'high') {
+                  colorClass = 'text-[#EB5C52]';
+                  statusText = 'Přetížení';
+                } else if (loadZone === 'moderate') {
+                  colorClass = 'text-[#EF9D3E]';
+                  statusText = 'Výrazná zátěž';
+                } else if (loadZone === 'light') {
+                  colorClass = 'text-[#E0BE5E]';
+                  statusText = 'Mírná zátěž';
+                } else if (j.checkInStatus === 'ok') {
+                  colorClass = 'text-[#4ADE80]';
+                  statusText = 'OK';
+                }
+
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    onClick={() => onSelectJoint(j.id)}
+                    className="w-full min-h-[40px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/[0.04] transition-colors text-left"
                   >
-                    {j.checkInStatus === 'ok'
-                      ? 'OK'
-                      : j.checkInStatus === 'sensitive'
-                        ? 'Citlivé'
-                        : j.checkInStatus === 'pain'
-                          ? 'Bolí'
-                          : 'Nevyplněno'}{' '}
-                    · {j.recentLoad48h}/100
-                  </span>
-                </button>
-              ))}
+                    <span className="text-[#E6E9ED] font-medium">{j.name}</span>
+                    <span className={`font-medium font-mono-tabular ${colorClass}`}>
+                      {statusText} · {j.recentLoad48h}/100
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -497,6 +497,66 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </button>
             </div>
 
+            {/* Pause & Personal Sleep Target Strip */}
+            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onOpenRecoveryModal}
+                className="rounded-2xl bg-[#0E1113]/75 backdrop-blur-sm border border-white/[0.08] px-3 py-2.5 text-left hover:bg-[#0E1113]/90 transition-colors min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#9BA3AF]">Pauza na regeneraci</span>
+                  <span
+                    className={`font-mono-tabular text-xs font-bold shrink-0 ${
+                      recovery.overallLevel === 'conservative'
+                        ? 'text-[#F87171]'
+                        : recovery.overallLevel === 'caution'
+                          ? 'text-[#FDBA74]'
+                          : recovery.overallLevel === 'active'
+                            ? 'text-[#D9F99D]'
+                            : 'text-[#4ADE80]'
+                    }`}
+                  >
+                    {recovery.pauseRecommendation.windowHoursLabel}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#CBD5E1] truncate">
+                  {recovery.pauseRecommendation.label}
+                  {recovery.pauseRecommendation.remainingHours !== null &&
+                  recovery.pauseRecommendation.remainingHours > 0
+                    ? ` · zbývá cca ${recovery.pauseRecommendation.remainingHours} h`
+                    : ''}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenRecoveryModal}
+                className="rounded-2xl bg-[#0E1113]/75 backdrop-blur-sm border border-white/[0.08] px-3 py-2.5 text-left hover:bg-[#0E1113]/90 transition-colors min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#9BA3AF]">Spánek pro regeneraci</span>
+                  <span className="font-mono-tabular text-xs font-bold text-[#A8C7FA] shrink-0">
+                    Cíl {recovery.sleepAssessment.recommendedLabel}
+                  </span>
+                </div>
+                <div
+                  className={`mt-0.5 text-[11px] truncate ${
+                    recovery.sleepAssessment.status === 'severe_deficit'
+                      ? 'text-[#F87171]'
+                      : recovery.sleepAssessment.status === 'mild_deficit'
+                        ? 'text-[#FBBF24]'
+                        : recovery.sleepAssessment.status === 'optimal'
+                          ? 'text-[#4ADE80]'
+                          : 'text-[#CBD5E1]'
+                  }`}
+                >
+                  {recovery.sleepAssessment.statusLabel} · norma{' '}
+                  {String(recovery.sleepAssessment.baselineHours).replace('.', ',')} h
+                </div>
+              </button>
+            </div>
+
             {/* Expandable explanation toggle (short at first glance!) */}
             <div className="mt-3 pt-2.5 border-t border-white/[0.08]">
               <button

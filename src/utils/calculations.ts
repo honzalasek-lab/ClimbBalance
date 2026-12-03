@@ -241,8 +241,13 @@ export function computeWorkoutContribution(
   const tendonMap = { ...baseProfile.tendonStress };
 
   const hours = Math.max(0.15, workout.durationMin / 60);
-  const rpeFactor = 0.45 + (workout.rpe / 10) * 0.85; // RPE 5 -> 0.875, RPE 8 -> 1.13, RPE 10 -> 1.30
-  let totalEquivalentSets = hours * baseProfile.baseSetsPer60Min * rpeFactor;
+  // Intermittent sports (climbing, badminton) include rest pauses in longer gym/hall sessions
+  const effectiveHours =
+    hours > 1.5 && (workout.sport === 'climbing' || workout.sport === 'badminton')
+      ? 1.5 + (hours - 1.5) * 0.6
+      : hours;
+  const rpeFactor = 0.45 + (workout.rpe / 10) * 0.85; // RPE 5 -> 0.875, RPE 7 -> 1.045, RPE 10 -> 1.30
+  let totalEquivalentSets = effectiveHours * baseProfile.baseSetsPer60Min * rpeFactor;
 
   if (workout.sport === 'climbing' && workout.climbingDetails) {
     const cd = workout.climbingDetails;
@@ -250,6 +255,8 @@ export function computeWorkoutContribution(
       coeffs.lats = Math.min(1, (coeffs.lats || 0.9) * 1.15);
       coeffs.core = Math.min(1, (coeffs.core || 0.6) * 1.25);
       coeffs.quads = (coeffs.quads || 0.3) * 0.7;
+      tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.15;
+      tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.1;
     } else if (cd.wallAngle === 'slab') {
       coeffs.quads = Math.min(1, (coeffs.quads || 0.3) * 1.5);
       coeffs.calves = Math.min(1, (coeffs.calves || 0.3) * 1.6);
@@ -258,22 +265,22 @@ export function computeWorkoutContribution(
 
     if (cd.style === 'boulder' || cd.intensity === 'power') {
       totalEquivalentSets *= 1.12;
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.25;
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.22;
       tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.15;
     } else if (cd.style === 'hangboard') {
       totalEquivalentSets *= 0.8;
       coeffs.quads = 0;
       coeffs.calves = 0;
-      tendonMap.fingers = 1.4;
+      tendonMap.fingers = 1.35;
     }
 
     if (cd.gripType === 'crimps') {
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.3;
+      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.25;
       tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.1;
       coeffs.forearms = Math.min(1, (coeffs.forearms || 1.0) * 1.1);
     } else if (cd.gripType === 'slopers') {
-      tendonMap.wrists = (tendonMap.wrists || 0.5) * 1.25;
-      tendonMap.shoulders = (tendonMap.shoulders || 0.5) * 1.15;
+      tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.35;
+      tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.15;
       tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.9;
     } else if (cd.gripType === 'jugs') {
       tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.72;
@@ -297,14 +304,15 @@ export function computeWorkoutContribution(
     }
   } else if (workout.sport === 'cycling' && workout.cyclingDetails) {
     const cy = workout.cyclingDetails;
-    const distanceFactor = cy.distanceKm > 0 ? Math.min(1.35, Math.max(0.75, cy.distanceKm / (hours * 24))) : 1;
+    const distanceFactor =
+      cy.distanceKm > 0 ? Math.min(1.35, Math.max(0.75, cy.distanceKm / (hours * 24))) : 1;
     totalEquivalentSets *= distanceFactor;
 
     if (cy.terrain === 'hills') {
       coeffs.glutes = Math.min(1, (coeffs.glutes || 0.65) * 1.3);
       coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.15);
       coeffs.calves = Math.min(1, (coeffs.calves || 0.45) * 1.2);
-      tendonMap.knees = (tendonMap.knees || 0.45) * 1.25;
+      tendonMap.knees = (tendonMap.knees || 0.45) * 1.3;
     }
     if (cy.intensity === 'intervals') {
       totalEquivalentSets *= 1.15;
@@ -319,7 +327,7 @@ export function computeWorkoutContribution(
 
   for (const [tKey, tVal] of Object.entries(tendonMap)) {
     if (typeof tVal === 'number' && tVal > 0) {
-      addTendon(tKey as JointTendonId, tVal * hours * rpeFactor * 28);
+      addTendon(tKey as JointTendonId, tVal * effectiveHours * rpeFactor * 20);
     }
   }
 
@@ -425,13 +433,14 @@ export function computeAllMuscleStats(
     const hoursSinceLastLoad =
       lastLoadedTimestamp !== null ? (nowMs - lastLoadedTimestamp) / (3600 * 1000) : null;
 
-    // Weekly-equivalent 4-tier volume zones (< 4 low, 4-8.9 moderate, 9-13.9 elevated, >= 14 high)
+    // Weekly-equivalent 4-tier volume zones aligned with Schoenfeld (2017) & Pelland (2024):
+    // < 4 low/maintenance, 4-9.9 moderate stimulus, 10-15.9 optimal/high, >= 16 very high
     const periodWeeks = Math.max(1, periodDays / 7);
     const weeklyEquivalentVolume = weightedVolumePeriod / periodWeeks;
     let volumeZone: MuscleStats['volumeZone'] = 'low';
-    if (weeklyEquivalentVolume >= 14) {
+    if (weeklyEquivalentVolume >= 16) {
       volumeZone = 'high';
-    } else if (weeklyEquivalentVolume >= 9) {
+    } else if (weeklyEquivalentVolume >= 10) {
       volumeZone = 'elevated';
     } else if (weeklyEquivalentVolume >= 4) {
       volumeZone = 'moderate';
@@ -446,7 +455,7 @@ export function computeAllMuscleStats(
 
     // 48h 4-tier fresh fatigue zone
     let fatigue48hZone: MuscleStats['fatigue48hZone'] = 'fresh';
-    if (weightedVolume48h >= 7.5 || hasPainNearby) {
+    if (weightedVolume48h >= 8.0 || hasPainNearby) {
       fatigue48hZone = 'high';
     } else if (weightedVolume48h >= 4.5 || hasSensitivityNearby) {
       fatigue48hZone = 'moderate';
@@ -460,23 +469,23 @@ export function computeAllMuscleStats(
     if (hasPainNearby) {
       orientationRecoveryLabel = 'Hlášena bolest v související oblasti';
       recommendation =
-        'Ranní check-in eviduje bolest v blízké oblasti. Tuto partii dnes přímou zátěží nezatěžuj.';
+        'Ranní check-in eviduje bolest v blízké oblasti. Tuto partii dnes přímou zátěží nezatěžuj (pauza min. 48–72 h do odeznění).';
     } else if (fatigue48hZone === 'high') {
       orientationRecoveryLabel = 'Vysoká čerstvá zátěž (< 48 h)';
       recommendation =
-        'Vysoká nedávná zátěž za posledních 48 hodin. Pokud cítíš ztuhlost nebo pokles síly, zařaď lehký pohyb nebo pauzu.';
+        'Vysoká nedávná zátěž za posledních 48 hodin. Doporučujeme 48 h pauzu pro tuto partii (nebo jen velmi lehký kompenzační pohyb) a spánek 8+ h.';
     } else if (fatigue48hZone === 'moderate') {
       orientationRecoveryLabel = 'Výrazná zátěž v okně 48 h';
       recommendation =
-        'Středně vysoká čerstvá zátěž. Orientačně počítej s 36–48 h pro běžnou obnovu při dostatečném spánku.';
+        'Středně vysoká čerstvá zátěž. Orientačně počítej s 36–48 h pro běžnou obnovu před dalším těžkým tréninkem stejné partie.';
     } else if (fatigue48hZone === 'light') {
       orientationRecoveryLabel = 'Lehká nedávná zátěž (< 48 h)';
       recommendation =
-        'Mírná nedávná zátěž za posledních 48 h – partie je zpravidla dobře použitelná.';
+        'Mírná nedávná zátěž za posledních 48 h – při dobrém pocitu a 12–24 h odstupu je partie připravena.';
     } else if (volumeZone === 'high') {
       orientationRecoveryLabel = 'Vysoký týdenní objem';
       recommendation =
-        'Týdenní vážený objem je vysoký. Zvaž udržovací objem v nejbližších dnech, aby stihly adaptovat i úpony.';
+        'Týdenní vážený objem je vysoký (≥ 16 v.s.). Zvaž udržovací objem v nejbližších 2–3 dnech, aby stihly adaptovat i úpony.';
     }
 
     result[mId] = {
@@ -574,6 +583,8 @@ export function computeAllJointStats(
 
   const result = {} as Record<JointTendonId, JointTendonStats>;
 
+  const cutoff24h = nowMs - 24 * 3600 * 1000;
+
   for (const jId of Object.keys(JOINT_TENDON_META) as JointTendonId[]) {
     const meta = JOINT_TENDON_META[jId];
     let load48h = 0;
@@ -586,7 +597,12 @@ export function computeAllJointStats(
       const tLoad = contrib.tendons[jId] || 0;
       if (tLoad <= 0) continue;
 
-      if (w.timestamp >= cutoff48h) load48h += tLoad;
+      if (w.timestamp >= cutoff48h) {
+        // Collagen degradation/recovery window (Magnusson & Kjaer, 2019):
+        // full acute strain in first 24 h, partial easing (0.78×) in 24–48 h
+        const recencyWeight = w.timestamp >= cutoff24h ? 1.0 : 0.78;
+        load48h += tLoad * recencyWeight;
+      }
       if (w.timestamp >= cutoff7d) load7d += tLoad;
       if (w.timestamp >= cutoffPeriod) loadPeriod += tLoad;
 
@@ -657,27 +673,52 @@ export function computeAllJointStats(
 
     historyEvents.sort((a, b) => b.date.localeCompare(a.date));
 
+    const recentLoad48h = Math.min(100, Math.round(load48h));
+    let loadZone48h: JointTendonStats['loadZone48h'] = 'rested';
+    if (recentLoad48h >= 70) {
+      loadZone48h = 'high';
+    } else if (recentLoad48h >= 40) {
+      loadZone48h = 'moderate';
+    } else if (recentLoad48h >= 15) {
+      loadZone48h = 'light';
+    }
+
+    const missingCheckInNote =
+      checkInStatus === 'unknown'
+        ? ' Dnešní ranní check-in zatím chybí.'
+        : '';
+
     let recommendation =
-      'Bez hlášených potíží. Šlachy se adaptují pomaleji než svaly – zvyšuj intenzitu postupně.';
+      'Bez hlášených potíží a bez vysoké čerstvé zátěže. Šlachy se adaptují pomaleji než svaly – zvyšuj intenzitu postupně.';
     if (checkInStatus === 'pain') {
       recommendation =
-        'Zaznamenána bolest. Zvol konzervativní postup: tuto strukturu dnes nezatěžuj a vyhni se ostrým nárazům či lištám.';
+        'Zaznamenána bolest. Zvol konzervativní postup: pauza min. 48–72 h pro tuto strukturu, bez ostrých nárazů a lišt až do odeznění bolesti.';
+    } else if (checkInStatus === 'sensitive' && recentLoad48h >= 50) {
+      recommendation =
+        'Kombinace ranní citlivosti a vysoké 48h zátěže šlach. Doporučena pauza 48–72 h bez těžkého úchopu či odrazů a dostatek spánku.';
     } else if (checkInStatus === 'sensitive') {
       recommendation =
-        'Zaznamenána citlivost. Sniž intenzitu úchopu / odrazů, prodluž rozcvičení a sleduj reakci zítra ráno.';
+        'Zaznamenána citlivost. Sniž intenzitu úchopu / odrazů, zařaď 36–48 h lehčího režimu a sleduj reakci zítra ráno.';
+    } else if (loadZone48h === 'high') {
+      recommendation =
+        `Vysoká kumulovaná zátěž šlach za 48 h (${recentLoad48h}/100). Doporučena pauza 48–72 h před další náročnou jednotkou (syntéza kolagenu ve šlachách probíhá 36–72 h).${missingCheckInNote}`;
+    } else if (loadZone48h === 'moderate') {
+      recommendation =
+        `Výraznější zátěž šlach za 48 h (${recentLoad48h}/100). Nech této struktuře orientačně 24–48 h pauzu bez maximální zátěže.${missingCheckInNote}`;
+    } else if (loadZone48h === 'light') {
+      recommendation =
+        `Mírná mechanická zátěž šlach (${recentLoad48h}/100). Běžná regenerace trvá 12–24 h.${missingCheckInNote}`;
     } else if (checkInStatus === 'unknown') {
       recommendation =
         'Dnešní ranní check-in není vyplněn (stav nelze předpokládat jako OK). Při jakékoli ztuhlosti postupuj opatrně.';
-    } else if (load48h >= 45) {
-      recommendation =
-        'Vysoká mechanická zátěž šlach za posledních 48 hodin. Doporučujeme min. 24–48 h bez další maximální zátěže této struktury.';
     }
 
     result[jId] = {
       id: jId,
       name: meta.name,
       subLabel: meta.subLabel,
-      recentLoad48h: Math.min(100, Math.round(load48h)),
+      recentLoad48h,
+      loadZone48h,
       load7d: Math.round(load7d),
       loadPeriod: Math.round(loadPeriod),
       checkInStatus,
@@ -779,6 +820,7 @@ export function computeRecoverySummary(
         )
       : null;
 
+  const baselineSleep = Math.max(4, Math.min(12, state.settings.defaultSleepHours || 7.5));
   const latestSleep = todayCheckIn?.sleepHours ?? latestCheckIn?.sleepHours ?? null;
   const latestFatigue = todayCheckIn?.fatigue ?? latestCheckIn?.fatigue ?? null;
 
@@ -789,42 +831,60 @@ export function computeRecoverySummary(
     todayCheckIn?.status === 'sensitive' ||
     Object.values(jointStats).some((j) => j.checkInStatus === 'sensitive');
 
-  // Grip & forearms assessment (includes fingers, wrists, and elbows)
+  // Grip & upper-body tendons assessment (forearms, fingers, wrists, elbows, shoulders)
   const forearmLoad48h = muscleStats.forearms.weightedVolume48h;
   const fingerTendon48h = jointStats.fingers.recentLoad48h;
+  const elbowTendon48h = jointStats.elbows.recentLoad48h;
+  const wristTendon48h = jointStats.wrists.recentLoad48h;
+  const shoulderTendon48h = jointStats.shoulders.recentLoad48h;
+  const maxUpperTendon48h = Math.max(
+    fingerTendon48h,
+    elbowTendon48h,
+    wristTendon48h,
+    shoulderTendon48h
+  );
+
   const gripPainParts: string[] = [];
   if (jointStats.fingers.checkInStatus === 'pain') gripPainParts.push('prstů');
   if (jointStats.wrists.checkInStatus === 'pain') gripPainParts.push('zápěstí');
   if (jointStats.elbows.checkInStatus === 'pain') gripPainParts.push('loktů');
+  if (jointStats.shoulders.checkInStatus === 'pain') gripPainParts.push('ramen');
 
   const gripSensitiveParts: string[] = [];
   if (jointStats.fingers.checkInStatus === 'sensitive') gripSensitiveParts.push('prsty');
   if (jointStats.wrists.checkInStatus === 'sensitive') gripSensitiveParts.push('zápěstí');
   if (jointStats.elbows.checkInStatus === 'sensitive') gripSensitiveParts.push('lokty');
+  if (jointStats.shoulders.checkInStatus === 'sensitive') gripSensitiveParts.push('ramena');
 
   let gripLevel: 'low' | 'moderate' | 'high' = 'low';
   let gripLabel = 'Úchop odpočatý';
-  let gripDetail = 'Předloktí, prsty, zápěstí ani lokty nemají za 48 h výraznou zátěž.';
+  let gripDetail = 'Předloktí, prsty, zápěstí, lokty ani ramena nemají za 48 h výraznou zátěž.';
   if (gripPainParts.length > 0) {
     gripLevel = 'high';
     gripLabel = `Bolest ${gripPainParts.join(' / ')}`;
     gripDetail = `Hlášena bolest (${gripPainParts.join(', ')}). Vynech vis na liště, malé chyty a těžké tahy.`;
-  } else if (gripSensitiveParts.length > 0 || forearmLoad48h >= 5 || fingerTendon48h >= 40) {
+  } else if (
+    gripSensitiveParts.length > 0 ||
+    forearmLoad48h >= 4.5 ||
+    maxUpperTendon48h >= 30
+  ) {
     gripLevel =
-      forearmLoad48h >= 7 ||
-      jointStats.fingers.checkInStatus === 'sensitive' ||
-      jointStats.wrists.checkInStatus === 'sensitive' ||
-      jointStats.elbows.checkInStatus === 'sensitive'
+      forearmLoad48h >= 8.0 ||
+      fingerTendon48h >= 70 ||
+      maxUpperTendon48h >= 65 ||
+      gripSensitiveParts.length > 0
         ? 'high'
         : 'moderate';
     gripLabel =
       gripSensitiveParts.length > 0
         ? `Citlivé ${gripSensitiveParts.join(' / ')}`
-        : 'Nedávná zátěž úchopu';
-    gripDetail = `Předloktí za 48 h: ${forearmLoad48h} v. s. · Zátěž poutek prstů: ${fingerTendon48h}/100 (orientační).`;
+        : gripLevel === 'high'
+          ? 'Vysoká zátěž úchopu a šlach'
+          : 'Nedávná zátěž úchopu';
+    gripDetail = `Předloktí 48 h: ${forearmLoad48h} v.s. · Prsty: ${fingerTendon48h}/100 · Lokty: ${elbowTendon48h}/100.`;
   }
 
-  // Legs & rebounds assessment (properly distinguishes achilles vs knees)
+  // Legs & rebounds assessment (achilles, knees, quads/calves/hamstrings)
   const legLoad48h =
     muscleStats.quads.weightedVolume48h +
     muscleStats.calves.weightedVolume48h +
@@ -851,12 +911,18 @@ export function computeRecoverySummary(
   } else if (
     achillesSensitive ||
     kneesSensitive ||
-    legLoad48h >= 12 ||
-    achillesLoad48h >= 40 ||
-    kneesLoad48h >= 45
+    legLoad48h >= 8 ||
+    achillesLoad48h >= 30 ||
+    kneesLoad48h >= 35
   ) {
     legsLevel =
-      legLoad48h >= 18 || achillesSensitive || kneesSensitive ? 'high' : 'moderate';
+      legLoad48h >= 15 ||
+      achillesLoad48h >= 65 ||
+      kneesLoad48h >= 65 ||
+      achillesSensitive ||
+      kneesSensitive
+        ? 'high'
+        : 'moderate';
     legsLabel =
       achillesSensitive && kneesSensitive
         ? 'Citlivá kolena a achilovky'
@@ -864,27 +930,57 @@ export function computeRecoverySummary(
           ? 'Citlivá kolena'
           : achillesSensitive
             ? 'Citlivé achilovky'
-            : 'Nedávná zátěž nohou a odrazů';
-    legsDetail = `Objem nohou 48 h: ${legLoad48h.toFixed(1)} v. s. · Zátěž achilovek: ${achillesLoad48h}/100 · Kolen: ${kneesLoad48h}/100.`;
+            : legsLevel === 'high'
+              ? 'Vysoká zátěž nohou a šlach'
+              : 'Nedávná zátěž nohou a odrazů';
+    legsDetail = `Objem nohou 48 h: ${legLoad48h.toFixed(1)} v.s. · Achilovky: ${achillesLoad48h}/100 · Kolena: ${kneesLoad48h}/100.`;
   }
 
-  // Neuromuscular & systemic fatigue
+  // Evaluate personal sleep against configured baselineSleep (Settings) & physiology (Knowles et al. 2018; Watson 2017)
+  const sleepRefHours = latestSleep ?? avgSleep7d;
+  const deltaFromBaseline =
+    sleepRefHours !== null ? Number((sleepRefHours - baselineSleep).toFixed(1)) : null;
+
+  let sleepStatus: RecoverySummary['sleepAssessment']['status'] = 'unknown';
+  if (sleepRefHours !== null) {
+    const deficit = baselineSleep - sleepRefHours;
+    if (sleepRefHours < 6.0 || deficit >= 1.5) {
+      sleepStatus = 'severe_deficit';
+    } else if (sleepRefHours < 7.0 || deficit >= 0.5) {
+      sleepStatus = 'mild_deficit';
+    } else {
+      sleepStatus = 'optimal';
+    }
+  }
+
+  // Neuromuscular & systemic fatigue (now dynamically incorporating personal sleep baseline!)
   const au48h = workouts48h.reduce((acc, w) => acc + w.au, 0);
   const au7d = workouts7d.reduce((acc, w) => acc + w.au, 0);
   const latestExhausted = workouts48h[0]?.feeling === 'exhausted';
-  const lowSleep = latestSleep !== null && latestSleep < 6.5;
+  const lowSleep = sleepStatus === 'severe_deficit' || sleepStatus === 'mild_deficit';
 
   let sysLevel: 'low' | 'moderate' | 'high' = 'low';
   let sysLabel = 'Systémová únava nízká';
   let sysDetail = `Zátěž za 48 h: ${au48h} AU · 7 dní: ${au7d} AU.`;
-  if ((latestFatigue !== null && latestFatigue >= 4) || au48h >= 1300 || (lowSleep && au48h >= 700)) {
+  if (
+    (latestFatigue !== null && latestFatigue >= 4) ||
+    au48h >= 1300 ||
+    (sleepStatus === 'severe_deficit' && au48h >= 500) ||
+    (lowSleep && au48h >= 800)
+  ) {
     sysLevel = 'high';
     sysLabel = 'Zvýšená celková únava';
-    sysDetail = `AU za 48 h: ${au48h}${latestSleep ? ` · Spánek: ${latestSleep} h` : ''}${latestFatigue ? ` · Ranní únava: ${latestFatigue}/5` : ''}.`;
-  } else if (au48h >= 650 || latestExhausted || lowSleep || (latestFatigue !== null && latestFatigue === 3)) {
+    sysDetail = `AU za 48 h: ${au48h}${latestSleep !== null ? ` · Spánek: ${latestSleep} h (norma ${baselineSleep} h)` : ''}${latestFatigue ? ` · Ranní únava: ${latestFatigue}/5` : ''}.`;
+  } else if (
+    au48h >= 650 ||
+    latestExhausted ||
+    lowSleep ||
+    (latestFatigue !== null && latestFatigue === 3)
+  ) {
     sysLevel = 'moderate';
-    sysLabel = 'Střední celková únava';
-    sysDetail = `AU za 48 h: ${au48h}${latestSleep ? ` · Spánek: ${latestSleep} h` : ''}.`;
+    sysLabel =
+      sleepStatus === 'severe_deficit' ? 'Spánkový deficit · únava' : 'Střední celková únava';
+    sysDetail = `AU za 48 h: ${au48h}${latestSleep !== null ? ` · Spánek: ${latestSleep} h (norma ${baselineSleep} h)` : ''}.`;
   }
 
   // Overall recommendation & conservative rules
@@ -904,19 +1000,24 @@ export function computeRecoverySummary(
     recommendations.push('Při bolesti danou oblast nezatěžuj – zvol alternativní pohyb bez provokace bolesti.');
   } else if (
     (sysLevel === 'high' && (gripLevel === 'high' || legsLevel === 'high')) ||
-    (gripLevel === 'high' && legsLevel === 'high')
+    (gripLevel === 'high' && legsLevel === 'high') ||
+    maxUpperTendon48h >= 75 ||
+    achillesLoad48h >= 75 ||
+    kneesLoad48h >= 75
   ) {
     overallLevel = 'conservative';
     headline = 'Doporučena pauza a regenerace';
     summaryText =
-      'Souběh vysoké zátěže ve více oblastech nebo výrazné celkové únavy ukazuje na vhodnost dne volna.';
+      maxUpperTendon48h >= 75
+        ? 'Vysoká kumulovaná zátěž úchopu a šlach vyžaduje čas na obnovu kolagenu (48–72 h). Zařaď den volna nebo jen lehké protažení.'
+        : 'Souběh vysoké zátěže ve více oblastech nebo výrazné celkové únavy ukazuje na vhodnost dne volna.';
     recommendations.push('Dej si dnes lehkou procházku, mobilitu nebo plný odpočinek bez intenzivního tréninku.');
   } else if (anySensitive || gripLevel === 'high' || legsLevel === 'high' || sysLevel === 'high') {
     overallLevel = 'caution';
     if (gripLevel === 'high' && legsLevel !== 'high') {
       headline = 'Zohledni nedávnou zátěž úchopu a šlach';
       summaryText =
-        'Předloktí nebo prsty mají vysokou čerstvou zátěž či citlivost. Vhodnější je trénink nohou, střed těla nebo lehké kolo.';
+        'Předloktí nebo šlachy horní poloviny těla mají vysokou čerstvou zátěž či citlivost. Vhodnější je trénink nohou, střed těla nebo lehké kolo.';
     } else if (legsLevel === 'high' && gripLevel !== 'high') {
       headline = 'Šetři nohy, kolena a odrazy';
       summaryText =
@@ -943,16 +1044,147 @@ export function computeRecoverySummary(
     }
   }
 
+  // Sleep recommendation scaled by training load + user's personal baseline
+  const roundHalf = (h: number) => Math.round(h * 2) / 2;
+  const formatH = (h: number) => `${String(h).replace('.', ',')} h`;
+  const highLoadDay =
+    overallLevel === 'conservative' ||
+    overallLevel === 'caution' ||
+    au48h >= 800 ||
+    maxUpperTendon48h >= 60 ||
+    achillesLoad48h >= 60;
+  const moderateLoadDay = overallLevel === 'active' || au48h >= 350;
+
+  let recommendedMinHours = Math.max(7.0, baselineSleep);
+  let recommendedMaxHours = Math.max(recommendedMinHours + 0.5, Math.min(9.5, baselineSleep + 0.5));
+  if (highLoadDay) {
+    recommendedMinHours = Math.min(9.0, Math.max(8.0, roundHalf(baselineSleep + 0.5)));
+    recommendedMaxHours = Math.min(9.5, roundHalf(recommendedMinHours + 1.0));
+  } else if (moderateLoadDay) {
+    recommendedMinHours = Math.min(8.5, Math.max(7.5, roundHalf(baselineSleep)));
+    recommendedMaxHours = Math.min(9.0, roundHalf(recommendedMinHours + 0.5));
+  }
+  const recommendedLabel = `${String(recommendedMinHours).replace('.', ',')}–${String(recommendedMaxHours).replace('.', ',')} h`;
+
+  let sleepStatusLabel = 'Dnes nezadáno';
+  let sleepDetail = `Tvá nastavená běžná délka spánku je ${formatH(baselineSleep)}. Pro dnešní úroveň zátěže cíluj ${recommendedLabel}.`;
+  if (sleepStatus === 'severe_deficit') {
+    const deltaText =
+      deltaFromBaseline !== null && deltaFromBaseline < 0
+        ? ` (${String(deltaFromBaseline).replace('.', ',')} h vs. norma ${formatH(baselineSleep)})`
+        : '';
+    sleepStatusLabel = `Výrazný deficit${deltaText}`;
+    sleepDetail = `Spánek ${formatH(sleepRefHours!)}${deltaText} výrazně zaostává za tvou normou i doporučením (${recommendedLabel}). Studie potvrzují pokles síly a zpomalenou regeneraci – dnes uber intenzitu a spánek prodluž.`;
+  } else if (sleepStatus === 'mild_deficit') {
+    const deltaText =
+      deltaFromBaseline !== null && deltaFromBaseline < 0
+        ? ` (${String(deltaFromBaseline).replace('.', ',')} h vs. norma ${formatH(baselineSleep)})`
+        : '';
+    sleepStatusLabel = `Pod normou${deltaText}`;
+    sleepDetail = `Spánek ${formatH(sleepRefHours!)}${deltaText} je mírně pod optimem. Pro plnou obnovu po zátěži dnes cíluj ${recommendedLabel}.`;
+  } else if (sleepStatus === 'optimal') {
+    const deltaText =
+      deltaFromBaseline !== null && deltaFromBaseline >= 0.5
+        ? ` (+${String(deltaFromBaseline).replace('.', ',')} h vs. norma)`
+        : '';
+    sleepStatusLabel = `Dostatečný${deltaText}`;
+    sleepDetail = `Spánek ${formatH(sleepRefHours!)} odpovídá tvé normě (${formatH(baselineSleep)}). ${highLoadDay ? `Po vysoké zátěži ale dnes dopřej ${recommendedLabel}.` : `Cíl pro regeneraci: ${recommendedLabel}.`}`;
+  } else if (baselineSleep < 7.0) {
+    sleepDetail = `Tvá nastavená norma je ${formatH(baselineSleep)}, ale pro sportovní regeneraci a šlachy studie doporučují alespoň ${recommendedLabel}.`;
+  }
+
+  const sleepAssessment: RecoverySummary['sleepAssessment'] = {
+    baselineHours: baselineSleep,
+    recommendedMinHours,
+    recommendedMaxHours,
+    recommendedLabel,
+    latestHours: latestSleep,
+    avg7dHours: avgSleep7d,
+    deltaFromBaseline,
+    status: sleepStatus,
+    statusLabel: sleepStatusLabel,
+    detail: sleepDetail,
+  };
+
+  // Explicit recovery pause recommendation (hours until full readiness)
+  const latestWorkout = workouts48h[0] ?? null;
+  const hoursSinceLatestWorkout = latestWorkout
+    ? Math.max(0, Math.round((nowMs - latestWorkout.timestamp) / (3600 * 1000)))
+    : null;
+  const maxMuscle48h = Math.max(...Object.values(muscleStats).map((m) => m.weightedVolume48h), 0);
+  const maxAnyTendon48h = Math.max(maxUpperTendon48h, achillesLoad48h, kneesLoad48h);
+
+  let targetPauseMaxHours = 0;
+  let windowHoursLabel = 'Bez nutné pauzy';
+  let pauseLabel = 'Připraveno k zátěži';
+  let pauseDetail = 'Zátěž za posledních 48 h je nízká – není nutná pauza, stačí běžné rozcvičení.';
+
+  if (anyPain) {
+    targetPauseMaxHours = 72;
+    windowHoursLabel = '48–72 h+';
+    pauseLabel = 'Šetřit bolavou oblast';
+    pauseDetail =
+      'Do odeznění bolesti v ranním check-inu nezatěžuj postiženou oblast (orientačně min. 48–72 h lokálního klidu).';
+  } else if (maxAnyTendon48h >= 70 || overallLevel === 'conservative') {
+    targetPauseMaxHours = 60;
+    windowHoursLabel = '48–72 h';
+    pauseLabel = maxUpperTendon48h >= 70 ? 'Pauza pro šlachy a úchop' : 'Plný den regenerace';
+    pauseDetail =
+      'Šlachy a poutka potřebují po nakumulované zátěži 48–72 h na obnovu kolagenu (Magnusson & Kjaer, 2019). Lehký pohyb mimo přetížené partie je možný po 24 h.';
+  } else if (
+    overallLevel === 'caution' ||
+    maxAnyTendon48h >= 40 ||
+    maxMuscle48h >= 7.5 ||
+    anySensitive
+  ) {
+    targetPauseMaxHours = 48;
+    windowHoursLabel = '36–48 h';
+    pauseLabel = 'Pauza zatížených partií';
+    pauseDetail =
+      'Mezi těžkými jednotkami stejné partie/šlach nech 36–48 h. Mezitím lze trénovat nezatížené svalové skupiny (např. nohy nebo mobilitu).';
+  } else if (overallLevel === 'active' || maxAnyTendon48h >= 15 || maxMuscle48h >= 3.5) {
+    targetPauseMaxHours = 30;
+    windowHoursLabel = '24–36 h';
+    pauseLabel = 'Krátká obnova před maximem';
+    pauseDetail =
+      'Pro lehkou či technickou jednotku není překážka; na další maximální silový/lezecký výkon stejné partie nech odstup 24–36 h.';
+  }
+
+  const remainingHours =
+    targetPauseMaxHours > 0 && hoursSinceLatestWorkout !== null
+      ? Math.max(0, targetPauseMaxHours - hoursSinceLatestWorkout)
+      : null;
+
+  if (remainingHours !== null && targetPauseMaxHours > 0 && hoursSinceLatestWorkout !== null) {
+    if (remainingHours === 0) {
+      pauseDetail = `${pauseDetail} (Od posledního zatížení už uplynulo ${hoursSinceLatestWorkout} h.)`;
+    } else if (hoursSinceLatestWorkout >= 12) {
+      pauseDetail = `${pauseDetail} (Od posledního tréninku uplynulo ${hoursSinceLatestWorkout} h, zbývá cca ${remainingHours} h.)`;
+    }
+  }
+
+  const pauseRecommendation: RecoverySummary['pauseRecommendation'] = {
+    windowHoursLabel,
+    label: pauseLabel,
+    detail: pauseDetail,
+    remainingHours,
+  };
+
   if (gripLevel !== 'low' && !anyPain) {
     recommendations.push('Zohledni nedávnou zátěž úchopu – omez těžké tahové cviky nebo malé lišty.');
   }
   if (legsLevel !== 'low' && !anyPain) {
     recommendations.push('Šetři nohy a odrazy (badmintonové výpady / skoky), dokud neodezní ztuhlost.');
   }
-  if (lowSleep) {
+  if (sleepStatus === 'severe_deficit' || sleepStatus === 'mild_deficit') {
+    recommendations.push(sleepDetail);
+  } else {
     recommendations.push(
-      `Spánek pod 6,5 h (${latestSleep} h) snižuje nervosvalovou výkonnost – drž vyšší rezervu (RIR 2–3).`
+      `Spánek pro regeneraci: cíluj ${recommendedLabel} (tvoje norma v nastavení: ${formatH(baselineSleep)}).`
     );
+  }
+  if (targetPauseMaxHours > 0) {
+    recommendations.push(`Doporučená pauza: ${windowHoursLabel} (${pauseLabel.toLowerCase()}).`);
   }
   if (!todayCheckIn) {
     recommendations.push(
@@ -976,6 +1208,8 @@ export function computeRecoverySummary(
     lastClimbingWasHeavy,
     weeklyAuTrend,
     stretching,
+    pauseRecommendation,
+    sleepAssessment,
     gripAndForearms: { level: gripLevel, label: gripLabel, detail: gripDetail },
     legsAndRebounds: { level: legsLevel, label: legsLabel, detail: legsDetail },
     neuromuscularAndSystemic: {
@@ -989,7 +1223,7 @@ export function computeRecoverySummary(
     dimensions: {
       muscular: `Týdenní objem je rozložen přes ${workouts7d.length} jednotek (${Object.values(muscleStats).filter((m) => m.volumeZone === 'high').length} partií ve vysokém objemu).`,
       neuromuscular: `Zátěž za 48 h činí ${au48h} AU. ${sysLabel}.`,
-      tendons: `Prsty 48h index: ${jointStats.fingers.recentLoad48h}/100 · Achilovky 48h index: ${jointStats.achilles.recentLoad48h}/100 (adaptace šlach je pomalejší než svalů).`,
+      tendons: `Prsty 48h index: ${jointStats.fingers.recentLoad48h}/100 · Lokty: ${jointStats.elbows.recentLoad48h}/100 · Achilovky: ${jointStats.achilles.recentLoad48h}/100 (adaptace šlach je pomalejší než svalů).`,
       joints: todayCheckIn
         ? todayCheckIn.status === 'ok'
           ? 'Dnešní ranní check-in: klouby bez hlášených obtíží.'
@@ -997,8 +1231,8 @@ export function computeRecoverySummary(
         : 'Dnešní ranní check-in zatím nevyplněn (stav kloubů nelze považovat za automaticky OK).',
       subjective:
         latestFatigue !== null || latestSleep !== null
-          ? `Poslední ranní únava: ${latestFatigue ?? '—'}/5 · Spánek: ${latestSleep ?? '—'} h.`
-          : 'Zatím bez záznamu ranní únavy a spánku.',
+          ? `Poslední ranní únava: ${latestFatigue ?? '—'}/5 · Spánek: ${latestSleep ?? '—'} h (norma ${baselineSleep} h).`
+          : `Zatím bez záznamu ranní únavy a spánku (norma v nastavení: ${baselineSleep} h).`,
     },
   };
 }
@@ -1294,11 +1528,12 @@ export function generateAiExportSummary(state: AppDataState, periodDays: number)
     '',
     '## Orientační regenerační kontext',
     `- Doporučení: ${recovery.headline}`,
+    `- Doporučená pauza: ${recovery.pauseRecommendation.windowHoursLabel} (${recovery.pauseRecommendation.label})`,
     `- Dnešní ranní check-in vyplněn: ${recovery.hasTodayCheckIn ? 'Ano' : 'Ne'}`,
     `- Úchop a předloktí: ${recovery.gripAndForearms.label} (${recovery.gripAndForearms.detail})`,
     `- Nohy a odrazy: ${recovery.legsAndRebounds.label} (${recovery.legsAndRebounds.detail})`,
     `- Celková únava: ${recovery.neuromuscularAndSystemic.label}`,
-    `- Spánek (průměr 7 dní): ${recovery.neuromuscularAndSystemic.avgSleep7d ?? 'neuveden'} h`,
+    `- Spánek: norma ${recovery.sleepAssessment.baselineHours} h, cíl pro regeneraci ${recovery.sleepAssessment.recommendedLabel}, stav: ${recovery.sleepAssessment.statusLabel} (průměr 7d: ${recovery.neuromuscularAndSystemic.avgSleep7d ?? 'neuveden'} h)`,
     '',
     '## Svalový objem (7 dní / 48 hodin)',
     ...Object.values(muscleStats)
@@ -1387,9 +1622,9 @@ export function generateCompactAiPrompt(state: AppDataState, question?: string):
     ask,
     '',
     `Kontext (Trénink & Rovnováha, ${getTodayDateStr(now)}):`,
-    `- Připravenost: ${recovery.headline}`,
+    `- Připravenost: ${recovery.headline} · Doporučená pauza: ${recovery.pauseRecommendation.windowHoursLabel}`,
     `- Úchop: ${recovery.gripAndForearms.label} | Nohy: ${recovery.legsAndRebounds.label} | Únava: ${recovery.neuromuscularAndSystemic.label}`,
-    `- Spánek 7d: ${recovery.neuromuscularAndSystemic.avgSleep7d ?? '—'} h | Dnešní check-in: ${recovery.hasTodayCheckIn ? 'ano' : 'ne'}`,
+    `- Spánek: ${recovery.sleepAssessment.statusLabel} (norma ${recovery.sleepAssessment.baselineHours} h, cíl ${recovery.sleepAssessment.recommendedLabel}) | Check-in dnes: ${recovery.hasTodayCheckIn ? 'ano' : 'ne'}`,
     `- Posledních 7 dní: ${workouts7d.length} tréninků, ${(totalMin7d / 60).toFixed(1)} h, ${totalAu7d} AU, RPE ${avgRpe7d}`,
     topMuscles ? `- Nejzatíženější svaly (7d): ${topMuscles}` : '',
     jointsSummary ? `- Klouby/šlachy (stav/48h): ${jointsSummary}` : '',

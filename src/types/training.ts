@@ -222,7 +222,8 @@ export interface JointTendonStats {
   id: JointTendonId;
   name: string;
   subLabel: string;
-  recentLoad48h: number; // 0-100 orientation index
+  recentLoad48h: number; // 0-100 orientation index (time-weighted 48h)
+  loadZone48h: 'rested' | 'light' | 'moderate' | 'high';
   load7d: number;
   loadPeriod: number;
   checkInStatus: 'ok' | 'sensitive' | 'pain' | 'unknown';
@@ -260,6 +261,26 @@ export interface WeeklyAuTrend {
   isSpike: boolean;
 }
 
+export interface PauseRecommendation {
+  windowHoursLabel: string;
+  label: string;
+  detail: string;
+  remainingHours: number | null;
+}
+
+export interface SleepAssessment {
+  baselineHours: number;
+  recommendedMinHours: number;
+  recommendedMaxHours: number;
+  recommendedLabel: string;
+  latestHours: number | null;
+  avg7dHours: number | null;
+  deltaFromBaseline: number | null;
+  status: 'optimal' | 'mild_deficit' | 'severe_deficit' | 'unknown';
+  statusLabel: string;
+  detail: string;
+}
+
 export interface RecoverySummary {
   overallLevel: 'ready' | 'active' | 'caution' | 'conservative';
   headline: string;
@@ -271,6 +292,8 @@ export interface RecoverySummary {
   lastClimbingWasHeavy: boolean;
   weeklyAuTrend: WeeklyAuTrend;
   stretching: StretchingRecommendation | null;
+  pauseRecommendation: PauseRecommendation;
+  sleepAssessment: SleepAssessment;
   gripAndForearms: {
     level: 'low' | 'moderate' | 'high';
     label: string;

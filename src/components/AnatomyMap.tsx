@@ -38,13 +38,6 @@ const LEVEL_PALETTE = {
   neutral: { fill: '#64706B', stroke: '#8C9994', tintOpacity: 0.12 },
 };
 
-const JOINT_STATUS_STYLE = {
-  ok: { fill: '#5D8466', stroke: '#9BE2AC', label: 'OK' },
-  sensitive: { fill: '#EF9D3E', stroke: '#FCD08E', label: 'Citlivé' },
-  pain: { fill: '#EB5C52', stroke: '#FCA5A5', label: 'Bolí' },
-  unknown: { fill: '#525C58', stroke: '#96A39D', label: 'Nevyplněno' },
-};
-
 interface JointOverlaySpec {
   id: JointTendonId;
   capsules: string[];
@@ -219,38 +212,151 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
     return LEVEL_PALETTE.level1;
   };
 
-  const getFingerAppearance = () => {
-    const fStats = jointStats.fingers;
-    if (!fStats) return LEVEL_PALETTE.level1;
+  const getJointAppearance = (jId: JointTendonId) => {
+    const stats = jointStats[jId];
+    const checkIn = stats?.checkInStatus ?? 'unknown';
+    const isDashed = checkIn === 'unknown';
+    const recentLoad = stats?.recentLoad48h ?? 0;
 
-    if (fStats.checkInStatus === 'pain') return LEVEL_PALETTE.level4;
-    if (fStats.checkInStatus === 'sensitive') return LEVEL_PALETTE.level3;
+    if (checkIn === 'pain') {
+      return {
+        ...LEVEL_PALETTE.level4,
+        stroke: '#FCA5A5',
+        statusLabel: 'Bolí',
+        isDashed: false,
+        textClass: 'text-[#EB5C52]',
+      };
+    }
 
-    if (mode === 'joints') {
-      if (fStats.checkInStatus === 'ok') return LEVEL_PALETTE.level1;
-      return { fill: '#525C58', stroke: '#96A39D', tintOpacity: 0.35 };
+    if (checkIn === 'sensitive') {
+      if (recentLoad >= 50) {
+        return {
+          ...LEVEL_PALETTE.level4,
+          stroke: '#FCA5A5',
+          statusLabel: 'Citlivé + zátěž',
+          isDashed: false,
+          textClass: 'text-[#EB5C52]',
+        };
+      }
+      return {
+        ...LEVEL_PALETTE.level3,
+        stroke: '#FCD08E',
+        statusLabel: 'Citlivé',
+        isDashed: false,
+        textClass: 'text-[#EF9D3E]',
+      };
     }
 
     if (mode === 'volume_7d') {
-      const weeklyFingerLoad = fStats.loadPeriod / periodWeeks;
-      if (weeklyFingerLoad >= 110) return LEVEL_PALETTE.level4;
-      if (weeklyFingerLoad >= 70) return LEVEL_PALETTE.level3;
-      if (weeklyFingerLoad >= 30) return LEVEL_PALETTE.level2;
-      return LEVEL_PALETTE.level1;
+      const weeklyJointLoad = (stats?.loadPeriod ?? stats?.load7d ?? 0) / periodWeeks;
+      if (weeklyJointLoad >= 110) {
+        return {
+          ...LEVEL_PALETTE.level4,
+          stroke: '#FCA5A5',
+          statusLabel: 'Vysoká zátěž',
+          isDashed,
+          textClass: 'text-[#EB5C52]',
+        };
+      }
+      if (weeklyJointLoad >= 65) {
+        return {
+          ...LEVEL_PALETTE.level3,
+          stroke: '#FCD08E',
+          statusLabel: 'Výrazná zátěž',
+          isDashed,
+          textClass: 'text-[#EF9D3E]',
+        };
+      }
+      if (weeklyJointLoad >= 25) {
+        return {
+          ...LEVEL_PALETTE.level2,
+          stroke: '#E7C666',
+          statusLabel: 'Mírná zátěž',
+          isDashed,
+          textClass: 'text-[#E0BE5E]',
+        };
+      }
+      if (checkIn === 'ok') {
+        return {
+          ...LEVEL_PALETTE.level1,
+          stroke: '#9BE2AC',
+          statusLabel: 'OK',
+          isDashed: false,
+          textClass: 'text-[#5D8466]',
+        };
+      }
+      return {
+        fill: '#525C58',
+        stroke: '#96A39D',
+        tintOpacity: 0.36,
+        statusLabel: 'Nevyplněno',
+        isDashed: true,
+        textClass: 'text-[#9BA3AF]',
+      };
     }
 
-    if (fStats.recentLoad48h >= 55) return LEVEL_PALETTE.level4;
-    if (fStats.recentLoad48h >= 35) return LEVEL_PALETTE.level3;
-    if (fStats.recentLoad48h >= 15) return LEVEL_PALETTE.level2;
-    return LEVEL_PALETTE.level1;
+    const loadZone =
+      stats?.loadZone48h ??
+      (recentLoad >= 70
+        ? 'high'
+        : recentLoad >= 40
+          ? 'moderate'
+          : recentLoad >= 15
+            ? 'light'
+            : 'rested');
+
+    if (loadZone === 'high') {
+      return {
+        ...LEVEL_PALETTE.level4,
+        stroke: '#FCA5A5',
+        statusLabel: 'Přetížení (48h)',
+        isDashed,
+        textClass: 'text-[#EB5C52]',
+      };
+    }
+    if (loadZone === 'moderate') {
+      return {
+        ...LEVEL_PALETTE.level3,
+        stroke: '#FCD08E',
+        statusLabel: 'Výrazná zátěž',
+        isDashed,
+        textClass: 'text-[#EF9D3E]',
+      };
+    }
+    if (loadZone === 'light') {
+      return {
+        ...LEVEL_PALETTE.level2,
+        stroke: '#E7C666',
+        statusLabel: 'Mírná zátěž',
+        isDashed,
+        textClass: 'text-[#E0BE5E]',
+      };
+    }
+    if (checkIn === 'ok') {
+      return {
+        ...LEVEL_PALETTE.level1,
+        stroke: '#9BE2AC',
+        statusLabel: 'OK · Klid',
+        isDashed: false,
+        textClass: 'text-[#5D8466]',
+      };
+    }
+    return {
+      fill: '#525C58',
+      stroke: '#96A39D',
+      tintOpacity: 0.36,
+      statusLabel: 'Klid · Nevyplněno',
+      isDashed: true,
+      textClass: 'text-[#9BA3AF]',
+    };
   };
 
-  const fingerApp = getFingerAppearance();
+  const fingerApp = getJointAppearance('fingers');
   const fingerStats = jointStats.fingers;
-  const wristStats = jointStats.wrists;
-  const wristStyle = JOINT_STATUS_STYLE[wristStats?.checkInStatus ?? 'unknown'];
+  const wristApp = getJointAppearance('wrists');
+  const kneesApp = getJointAppearance('knees');
   const forearmsApp = getMuscleAppearance('forearms');
-  const fingerStatusLabel = JOINT_STATUS_STYLE[fingerStats?.checkInStatus ?? 'unknown'].label;
+  const fingerStatusLabel = fingerApp.statusLabel;
 
   return (
     <div className="w-full">
@@ -366,19 +472,16 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             {/* Knees subtle base tint in muscle modes when joints layer isn't overriding */}
             {!showJoints &&
               BODY_KNEE_PATELLA_PATHS.map((d, idx) => {
-                const kStatus = jointStats.knees?.checkInStatus ?? 'unknown';
-                const kFill =
-                  kStatus === 'pain'
-                    ? LEVEL_PALETTE.level4.fill
-                    : kStatus === 'sensitive'
-                      ? LEVEL_PALETTE.level3.fill
-                      : '#46504D';
+                const kHasLoadOrSymptom =
+                  (jointStats.knees?.recentLoad48h ?? 0) >= 15 ||
+                  jointStats.knees?.checkInStatus === 'pain' ||
+                  jointStats.knees?.checkInStatus === 'sensitive';
                 return (
                   <path
                     key={`knee-base-${idx}`}
                     d={d}
-                    fill={kFill}
-                    fillOpacity={kStatus === 'pain' || kStatus === 'sensitive' ? 0.78 : 0.25}
+                    fill={kHasLoadOrSymptom ? kneesApp.fill : '#46504D'}
+                    fillOpacity={kHasLoadOrSymptom ? 0.8 : 0.25}
                   />
                 );
               })}
@@ -487,11 +590,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
                     fillOpacity={isSelected ? 0.16 : 0.001}
                     stroke={isSelected ? '#FFFFFF' : fingerApp.stroke}
                     strokeOpacity={isSelected ? 0.98 : 0.48}
-                    strokeDasharray={
-                      mode === 'joints' && fingerStats?.checkInStatus === 'unknown'
-                        ? '4 3'
-                        : undefined
-                    }
+                    strokeDasharray={fingerApp.isDashed ? '4 3' : undefined}
                     strokeWidth={isSelected ? 2.4 : 0.9}
                     strokeLinejoin="round"
                   />
@@ -503,16 +602,15 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             {showJoints &&
               ANATOMICAL_JOINTS.map((spec) => {
                 const stats = jointStats[spec.id];
-                const style = JOINT_STATUS_STYLE[stats?.checkInStatus ?? 'unknown'];
+                const jApp = getJointAppearance(spec.id);
                 const isSelected = selectedJointId === spec.id;
-                const isDashed = stats?.checkInStatus === 'unknown';
 
                 return (
                   <g
                     key={`joint-${spec.id}`}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${stats?.name ?? spec.id}: ${style.label}`}
+                    aria-label={`${stats?.name ?? spec.id}: ${jApp.statusLabel}`}
                     className="cursor-pointer outline-none"
                     onClick={() => onSelectJoint(spec.id)}
                     onKeyDown={(e) => {
@@ -523,7 +621,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
                     }}
                     onMouseEnter={() =>
                       setHoveredLabel(
-                        `${stats?.name ?? spec.id} · ${style.label} · 48h ${
+                        `${stats?.name ?? spec.id} · ${jApp.statusLabel} · 48h ${
                           stats?.recentLoad48h ?? 0
                         }/100`
                       )
@@ -546,11 +644,11 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
                       <path
                         key={`jcap-${idx}`}
                         d={d}
-                        fill={style.fill}
-                        fillOpacity={0.76}
-                        stroke={isSelected ? '#FFFFFF' : style.stroke}
+                        fill={jApp.fill}
+                        fillOpacity={0.82}
+                        stroke={isSelected ? '#FFFFFF' : jApp.stroke}
                         strokeWidth={isSelected ? 2.8 : 1.7}
-                        strokeDasharray={isDashed ? '5 3' : undefined}
+                        strokeDasharray={jApp.isDashed ? '5 3' : undefined}
                         strokeLinejoin="round"
                         strokeLinecap="round"
                       />
@@ -624,8 +722,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
                 <path
                   key={`hw-t-${i}`}
                   d={d}
-                  fill={wristStyle.fill}
-                  fillOpacity={handImgError ? 0.86 : 0.88}
+                  fill={wristApp.fill}
+                  fillOpacity={handImgError ? 0.86 : wristApp.tintOpacity}
                 />
               ))}
               {HAND_PLATE_PATHS.forearms.map((d, i) => (
@@ -667,7 +765,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
               <g
                 role="button"
                 tabIndex={0}
-                aria-label={`Zápěstí: ${wristStyle.label}`}
+                aria-label={`Zápěstí: ${wristApp.statusLabel}`}
                 className="cursor-pointer outline-none"
                 onClick={() => onSelectJoint('wrists')}
                 onKeyDown={(e) => {
@@ -728,17 +826,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
               <span className="font-semibold text-[#E6E9ED]">
                 Detail ruky a prstů (poutka A2/A4 &amp; flexory)
               </span>
-              <span
-                className={`font-semibold ${
-                  fingerStats?.checkInStatus === 'pain'
-                    ? 'text-[#EB5C52]'
-                    : fingerStats?.checkInStatus === 'sensitive'
-                      ? 'text-[#EF9D3E]'
-                      : fingerStats?.checkInStatus === 'ok'
-                        ? 'text-[#5D8466]'
-                        : 'text-[#9BA3AF]'
-                }`}
-              >
+              <span className={`font-semibold ${fingerApp.textClass}`}>
                 {fingerStatusLabel}
               </span>
             </div>
@@ -793,15 +881,15 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#C9A441]" aria-hidden="true" />
-                Střední (4–8,9 v.s.)
+                Střední (4–9,9 v.s.)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EF9D3E]" aria-hidden="true" />
-                Vyšší (9–13,9 v.s.)
+                Vyšší (10–15,9 v.s.)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EB5C52]" aria-hidden="true" />
-                Vysoký (≥ 14 v.s.)
+                Vysoký (≥ 16 v.s.)
               </span>
             </>
           )}
@@ -818,11 +906,11 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EF9D3E]" aria-hidden="true" />
-                Výrazná (4,5–7,4 v.s. / citl.)
+                Výrazná (4,5–7,9 v.s. / citl.)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EB5C52]" aria-hidden="true" />
-                Vysoká / bolest
+                Vysoká (≥ 8 v.s. / bolest)
               </span>
             </>
           )}
@@ -831,22 +919,26 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#5D8466]" aria-hidden="true" />
-                Šlachy / klouby OK
+                Klid / OK (&lt; 15)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#C9A441]" aria-hidden="true" />
+                Mírná zátěž (15–39)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EF9D3E]" aria-hidden="true" />
-                Citlivé
+                Výrazná / citlivé (40–69)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#EB5C52]" aria-hidden="true" />
-                Bolí
+                Přetížení / bolí (≥ 70)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2.5 w-2.5 rounded-sm border border-dashed border-[#8C9994] bg-[#525C58]"
                   aria-hidden="true"
                 />
-                Dnes nevyplněno
+                Přerušovaný obrys = dnešní check-in nevyplněn
               </span>
             </>
           )}

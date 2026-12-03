@@ -337,10 +337,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[#E6E9ED]">
-                Výchozí hodnoty (bez opakovaného vyplňování)
+                Výchozí hodnoty a běžný spánek
               </h2>
               <p className="text-xs text-[#9BA3AF]">
-                Předvyplní se automaticky při ranním check-inu a měření pauz
+                Podle tvé běžné délky spánku se hodnotí spánkový deficit i doporučení regenerace; hodnoty se také předvyplní při ranním check-inu.
               </p>
             </div>
             <button
@@ -373,7 +373,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
 
         <TouchTimeControl
-          label="Výchozí délka spánku"
+          label="Tvoje běžná délka spánku (norma pro regeneraci)"
           value={settings.defaultSleepHours ?? 7.5}
           min={4}
           max={11}

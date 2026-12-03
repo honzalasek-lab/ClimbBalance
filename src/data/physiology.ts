@@ -472,7 +472,7 @@ export const DEFAULT_SPORT_COEFFICIENTS: Record<SportType, SportCoefficientProfi
     id: 'climbing',
     name: 'Lezení',
     description: 'Specifický model podle délky, profilu stěny (položená/kolmá/převis) a RPE.',
-    baseSetsPer60Min: 5.5,
+    baseSetsPer60Min: 3.8,
     muscleCoefficients: {
       forearms: 1.0,
       lats: 0.9,
@@ -496,7 +496,7 @@ export const DEFAULT_SPORT_COEFFICIENTS: Record<SportType, SportCoefficientProfi
     id: 'badminton',
     name: 'Badminton',
     description: 'Zohledňuje výpady, odrazy (singl vs. debl), počet setů a švihovou paži.',
-    baseSetsPer60Min: 4.8,
+    baseSetsPer60Min: 4.2,
     muscleCoefficients: {
       quads: 1.0,
       calves: 0.85,
@@ -520,7 +520,7 @@ export const DEFAULT_SPORT_COEFFICIENTS: Record<SportType, SportCoefficientProfi
     id: 'cycling',
     name: 'Kolo',
     description: 'Zohledňuje kilometry, délku, terén (rovina/kopce) a intenzitu šlapání.',
-    baseSetsPer60Min: 4.2,
+    baseSetsPer60Min: 3.4,
     muscleCoefficients: {
       quads: 1.0,
       glutes: 0.65,
@@ -642,31 +642,32 @@ export const SCIENTIFIC_METHODOLOGY_DOCS: ScientificModelDoc[] = [
     tierLabel: 'Dobře podložený fyziologický princip',
     whatIsCalculated: 'Samostatná vrstva pro prsty, zápěstí, lokty, ramena, kolena a achilovky oddělená od svalové mapy.',
     howItIsCalculated:
-      'Sleduje se jak mechanický typ zátěže (izometrie na prstech v lezení, excentrické výpady a odrazy v badmintonu), tak samostatné ranní check-iny citlivosti a bolesti.',
+      'Sleduje se mechanický typ i akumulace zátěže za posledních 48 hodin (izometrie na prstech v lezení, lokty, ramena, zápěstí, excentrické výpady a odrazy na achilovky a kolena v badmintonu) i ranní check-iny citlivosti a bolesti.',
     whyThisApproach:
-      'Pojivová tkáň (šlachy, poutka prstů, Achillova šlacha) má pomalejší obrat kolagenu a adaptuje se pomaleji než svalová bílkovina. Subjektivní bolest kloubů se nesmí zaměňovat za běžnou svalovou únavu (DOMS).',
+      'Pojivová tkáň (šlachy, poutka prstů, Achillova šlacha) má pomalejší obrat kolagenu než svalová bílkovina – po těžkém zatížení dochází k přechodnému rozpadu kolagenu až po dobu 24–36 h před vrcholem syntézy (36–72 h). Subjektivní bolest kloubů se nesmí zaměňovat za běžnou svalovou únavu (DOMS).',
     supportingStudies: [
       'Magnusson, S. P., & Kjaer, M. (2019). The impact of loading, unloading, ageing and injury on the human tendon. J Physiol, 597(5), 1283–1298.',
       'Cook, J. L., & Purdam, C. R. (2009). Is tendon pathology a continuum? Br J Sports Med, 43(6), 409–416.',
     ],
     limitations: [
       'Aplikace nemůže diagnostikovat zánět šlachy nebo strukturální poranění poutka.',
-      'Při hlášené bolesti model záměrně dává konzervativní doporučení šetřit danou oblast.',
+      'Při hlášené bolesti nebo nakumulované 48h zátěži šlach model záměrně doporučuje delší pauzu (36–72 h).',
     ],
   },
   {
     id: 'recovery_and_morning_checkin',
-    title: 'Orientační model obnovy, spánku a ranního check-inu',
+    title: 'Orientační model obnovy, pauzy, spánku a ranního check-inu',
     tier: 'practical_model',
     tierLabel: 'Praktický orientační model',
-    whatIsCalculated: 'Kombinace 48h a 7d zátěže, doby od posledního tréninku, spánku, ranní únavy a lokálních obtíží.',
+    whatIsCalculated: 'Kombinace 48h a 7d zátěže svalů a šlach, odstupu od posledního tréninku, délky spánku vůči tvé osobní normě z Nastavení, ranní únavy a lokálních obtíží.',
     howItIsCalculated:
-      'Vyhodnocuje odděleně úchop/předloktí, nohy/odrazy a celkovou únavu. Časová okna (např. 36–48 h) slouží pouze jako orientační vodítko. Pokud ranní check-in není vyplněn, aplikace NEPOVAŽUJE stav za automaticky OK.',
+      'Vyhodnocuje odděleně úchop/šlachy, nohy/odrazy a celkovou únavu. Doporučená pauza (24–36 h, 36–48 h, 48–72 h) vychází z kumulované zátěže a času od poslední jednotky. Spánek se porovnává jak s tvou běžnou délkou spánku v Nastavení, tak s fyziologickým minimem pro sportovce (7–9 h, při vysoké zátěži +0,5 až +1 h).',
     whyThisApproach:
-      'Subjektivní ranní sledování únavy a lokální citlivosti zachytí přetížení dříve a citlivěji než pevné kalendářové vzorce regenerace.',
+      'Subjektivní ranní sledování únavy a spánkový deficit vůči vlastní individuální normě zachytí přetížení citlivěji než pevné kalendářové vzorce.',
     supportingStudies: [
       'Saw, A. E., Main, L. C., & Gastin, P. B. (2016). Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures. Br J Sports Med, 50(5), 281–291.',
       'Knowles, O. E. et al. (2018). Inadequate sleep and muscle strength: Implications for resistance training. J Sci Med Sport, 21(9), 959–968.',
+      'Watson, A. M. (2017). Sleep and Athletic Performance. Curr Sports Med Rep, 16(6), 413–418.',
     ],
     limitations: [
       'Nejde o biologické měření regenerace (neznáme HRV, hladinu kortizolu, mikropoškození vláken ani svalový glykogen).',
