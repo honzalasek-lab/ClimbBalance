@@ -332,7 +332,7 @@ export default function App() {
               src="./pwa-192x192.png"
               alt=""
               aria-hidden="true"
-              className="h-7 w-7 rounded-lg object-cover border border-[#38BDF8]/35 shrink-0"
+              className="h-7 w-7 rounded-lg object-cover border border-white/[0.14] shrink-0"
             />
             <span>KineLoad</span>
           </button>

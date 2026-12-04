@@ -1,70 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#161D39" />
+  <rect width="512" height="512" rx="112" fill="#13191D" />
 
-  <!-- Layered geometric mountains -->
-  <polygon points="0,330 98,210 185,320 265,245 360,335 426,226 512,315 512,512 0,512" fill="#2B5E9E" />
-  <polygon points="0,365 130,275 235,380 355,270 512,375 512,512 0,512" fill="#2A7B88" />
-  <polygon points="0,420 140,340 270,415 400,335 512,410 512,512 0,512" fill="#46AD89" />
+  <!-- Head & neutral hair -->
+  <ellipse cx="256" cy="84" rx="22" ry="27" fill="#4B565C" />
+  <path d="M235,78 C235,58 277,58 277,78 C272,68 240,68 235,78 Z" fill="#323B40" />
 
-  <!-- Top-left: Badminton shuttlecock -->
-  <g transform="translate(62 56) rotate(-32 50 56)">
-    <polygon points="24,18 76,18 60,72 40,72" fill="#E5E7EB" />
-    <path d="M24,18 L40,72 M37,16 L47,72 M50,15 L50,72 M63,16 L53,72 M76,18 L60,72" stroke="#D97706" stroke-width="4" stroke-linecap="round" />
-    <rect x="37" y="72" width="26" height="10" rx="3" fill="#F97316" />
-    <path d="M38,82 A12,12 0 0 0 62,82 Z" fill="#F3F4F6" />
-  </g>
+  <!-- Neck & traps (Sage green) -->
+  <path d="M242,110 L270,110 L282,126 L230,126 Z" fill="#5D8466" />
+  <path d="M230,126 L210,136 L246,136 L256,144 L266,136 L302,136 L282,126 Z" fill="#5D8466" />
 
-  <!-- Top-right: Climbing carabiner -->
-  <g transform="translate(328 52)">
-    <path
-      d="M52,18 C88,12 124,38 118,86 C112,132 82,174 44,180 C16,184 4,162 12,128 L24,52 C28,32 36,21 52,18 Z"
-      fill="none"
-      stroke="#56C2DF"
-      stroke-width="24"
-      stroke-linejoin="round"
-    />
-    <rect x="4" y="70" width="28" height="44" rx="8" fill="#7DD3FC" transform="rotate(10 18 92)" />
-  </g>
+  <!-- Shoulders / Delts (Coral red) -->
+  <path d="M210,136 C192,144 186,164 190,180 L212,172 L222,142 Z" fill="#EB5C52" />
+  <path d="M302,136 C320,144 326,164 322,180 L300,172 L290,142 Z" fill="#EB5C52" />
 
-  <!-- Bottom-left: Orange bicycle -->
-  <g transform="translate(46 312)" fill="none" stroke="#F97316" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="32" cy="64" r="24" stroke="#1E293B" stroke-width="11" />
-    <circle cx="116" cy="64" r="24" stroke="#1E293B" stroke-width="11" />
-    <path d="M32,64 L66,64 L96,34 L54,34 Z" />
-    <path d="M66,64 L52,24 M116,64 L92,22 L106,22" />
-    <line x1="42" y1="24" x2="60" y2="24" stroke="#1E293B" stroke-width="8" />
-  </g>
+  <!-- Chest (Warm orange) -->
+  <path d="M222,140 L253,146 L253,186 C236,190 218,184 214,170 Z" fill="#EF9D3E" />
+  <path d="M290,140 L259,146 L259,186 C276,190 294,184 298,170 Z" fill="#EF9D3E" />
 
-  <!-- Bottom-right: Home workout dumbbell + house -->
-  <g transform="translate(342 332)">
-    <path d="M32,48 L66,18 L100,48 L100,82 L32,82 Z" fill="none" stroke="#1E293B" stroke-width="9" stroke-linejoin="round" />
-    <rect x="20" y="64" width="68" height="12" rx="4" fill="#F97316" />
-    <rect x="12" y="54" width="12" height="32" rx="4" fill="#F97316" />
-    <rect x="84" y="54" width="12" height="32" rx="4" fill="#F97316" />
-    <rect x="2" y="60" width="8" height="20" rx="3" fill="#38BDF8" />
-    <rect x="98" y="60" width="8" height="20" rx="3" fill="#38BDF8" />
-  </g>
+  <!-- Upper arms / Biceps (Warm orange) -->
+  <path d="M190,184 L211,176 L207,216 L181,226 C181,206 184,192 190,184 Z" fill="#EF9D3E" />
+  <path d="M322,184 L301,176 L305,216 L331,226 C331,206 328,192 322,184 Z" fill="#EF9D3E" />
 
-  <!-- Centered anatomical figure -->
-  <g fill="#2C3E5B">
-    <circle cx="256" cy="86" r="25" />
-    <path d="M235,116 L204,134 C186,146 176,178 164,226 L154,268 L174,274 L190,232 L210,180 L214,256 L198,340 L194,434 L222,434 L236,342 L256,282 L276,342 L290,434 L318,434 L314,340 L298,256 L302,180 L322,232 L338,274 L358,268 L348,226 C336,178 326,146 308,134 L277,116 Z" />
-  </g>
+  <!-- Forearms & hands (Coral red) -->
+  <path d="M180,230 L204,220 L184,274 L166,268 Z" fill="#EB5C52" />
+  <path d="M332,230 L308,220 L328,274 L346,268 Z" fill="#EB5C52" />
+  <circle cx="168" cy="288" r="14" fill="#EB5C52" />
+  <circle cx="344" cy="288" r="14" fill="#EB5C52" />
 
-  <!-- Climbing harness -->
-  <rect x="210" y="232" width="92" height="20" rx="7" fill="#38BDF8" />
-  <rect x="250" y="228" width="12" height="34" rx="5" fill="#F97316" />
-  <path d="M206,244 C194,254 202,268 220,264 M306,244 C318,254 310,268 292,264" fill="none" stroke="#F97316" stroke-width="7" stroke-linecap="round" />
-  <rect x="200" y="274" width="46" height="16" rx="6" fill="#38BDF8" />
-  <rect x="266" y="274" width="46" height="16" rx="6" fill="#38BDF8" />
+  <!-- Core / Abs (Ochre gold + orange obliques) -->
+  <rect x="234" y="192" width="19" height="18" rx="4" fill="#C9A441" />
+  <rect x="259" y="192" width="19" height="18" rx="4" fill="#C9A441" />
+  <rect x="234" y="214" width="19" height="18" rx="4" fill="#C9A441" />
+  <rect x="259" y="214" width="19" height="18" rx="4" fill="#C9A441" />
+  <rect x="236" y="236" width="17" height="22" rx="4" fill="#C9A441" />
+  <rect x="259" y="236" width="17" height="22" rx="4" fill="#C9A441" />
+  <path d="M216,188 L230,192 L228,248 L218,242 Z" fill="#EF9D3E" />
+  <path d="M296,188 L282,192 L284,248 L294,242 Z" fill="#EF9D3E" />
 
-  <!-- Joint/tendon load hotspots -->
-  <circle cx="204" cy="150" r="11" fill="#EF4444" />
-  <circle cx="308" cy="150" r="11" fill="#EF4444" />
-  <circle cx="192" cy="196" r="10" fill="#F97316" />
-  <circle cx="320" cy="196" r="10" fill="#F97316" />
-  <circle cx="170" cy="246" r="9" fill="#FACC15" />
-  <circle cx="342" cy="246" r="9" fill="#FACC15" />
-  <circle cx="222" cy="346" r="10" fill="#EF4444" />
-  <circle cx="290" cy="346" r="10" fill="#EF4444" />
+  <!-- Quads (Ochre gold) -->
+  <path d="M218,252 L252,268 L244,344 L220,350 C208,320 208,278 218,252 Z" fill="#C9A441" />
+  <path d="M294,252 L260,268 L268,344 L292,350 C304,320 304,278 294,252 Z" fill="#C9A441" />
+
+  <!-- Calves & feet (Sage green) -->
+  <path d="M220,356 L243,352 L238,442 L222,442 L214,394 Z" fill="#5D8466" />
+  <path d="M292,356 L269,352 L274,442 L290,442 L298,394 Z" fill="#5D8466" />
+  <ellipse cx="222" cy="450" rx="16" ry="8" fill="#5D8466" />
+  <ellipse cx="290" cy="450" rx="16" ry="8" fill="#5D8466" />
 </svg>
