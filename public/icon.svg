@@ -1,73 +1,70 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <radialGradient id="kl-bg" cx="50%" cy="42%" r="65%">
-      <stop offset="0%" stop-color="#11273D" />
-      <stop offset="100%" stop-color="#061423" />
-    </radialGradient>
-    <radialGradient id="kl-hotspot" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FBBF24" />
-      <stop offset="55%" stop-color="#F97316" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#F97316" stop-opacity="0" />
-    </radialGradient>
-  </defs>
+  <rect width="512" height="512" rx="112" fill="#161D39" />
 
-  <rect width="512" height="512" rx="112" fill="url(#kl-bg)" />
+  <!-- Layered geometric mountains -->
+  <polygon points="0,330 98,210 185,320 265,245 360,335 426,226 512,315 512,512 0,512" fill="#2B5E9E" />
+  <polygon points="0,365 130,275 235,380 355,270 512,375 512,512 0,512" fill="#2A7B88" />
+  <polygon points="0,420 140,340 270,415 400,335 512,410 512,512 0,512" fill="#46AD89" />
 
-  <!-- Top-left minimal telemetry load bars -->
-  <g stroke-linecap="round">
-    <rect x="76" y="100" width="96" height="8" rx="4" fill="#38BDF8" fill-opacity="0.28" />
-    <rect x="76" y="100" width="62" height="8" rx="4" fill="#38BDF8" />
-    <rect x="76" y="122" width="76" height="8" rx="4" fill="#4ADE80" fill-opacity="0.28" />
-    <rect x="76" y="122" width="44" height="8" rx="4" fill="#4ADE80" />
-    <rect x="76" y="144" width="60" height="8" rx="4" fill="#F97316" fill-opacity="0.28" />
-    <rect x="76" y="144" width="32" height="8" rx="4" fill="#F97316" />
+  <!-- Top-left: Badminton shuttlecock -->
+  <g transform="translate(62 56) rotate(-32 50 56)">
+    <polygon points="24,18 76,18 60,72 40,72" fill="#E5E7EB" />
+    <path d="M24,18 L40,72 M37,16 L47,72 M50,15 L50,72 M63,16 L53,72 M76,18 L60,72" stroke="#D97706" stroke-width="4" stroke-linecap="round" />
+    <rect x="37" y="72" width="26" height="10" rx="3" fill="#F97316" />
+    <path d="M38,82 A12,12 0 0 0 62,82 Z" fill="#F3F4F6" />
   </g>
 
-  <!-- Mountain ridge silhouette -->
-  <path
-    d="M28 366 L112 246 L168 312 L204 274 L256 336 L326 266 L392 252 L484 352"
-    fill="none"
-    stroke="#22D3EE"
-    stroke-width="10"
-    stroke-linejoin="round"
-    stroke-linecap="round"
-    stroke-opacity="0.82"
-  />
-  <path
-    d="M52 410 L122 332 L198 390 L256 356 L338 394 L402 334 L468 404"
-    fill="none"
-    stroke="#0EA5E9"
-    stroke-width="7"
-    stroke-linejoin="round"
-    stroke-linecap="round"
-    stroke-opacity="0.55"
-  />
-
-  <!-- Stylized climbing carabiner behind right shoulder -->
-  <path
-    d="M326 112 C348 82 396 86 416 112 C432 134 420 184 388 228 C374 246 354 252 336 244 L318 148 Z"
-    fill="#38BDF8"
-    fill-opacity="0.14"
-    stroke="#38BDF8"
-    stroke-width="14"
-    stroke-linejoin="round"
-    stroke-linecap="round"
-  />
-  <rect x="307" y="144" width="24" height="44" rx="7" transform="rotate(8 319 166)" fill="#0E2A42" stroke="#38BDF8" stroke-width="8" />
-
-  <!-- Joint / tendon load hotspots (shoulders, forearms/elbows, knees) -->
-  <circle cx="212" cy="176" r="24" fill="url(#kl-hotspot)" />
-  <circle cx="300" cy="176" r="24" fill="url(#kl-hotspot)" />
-  <circle cx="192" cy="240" r="20" fill="url(#kl-hotspot)" />
-  <circle cx="320" cy="240" r="20" fill="url(#kl-hotspot)" />
-  <circle cx="226" cy="340" r="20" fill="url(#kl-hotspot)" />
-  <circle cx="286" cy="340" r="20" fill="url(#kl-hotspot)" />
-
-  <!-- Centered simplified anatomical climbing silhouette -->
-  <g fill="#0A1B2B" stroke="#38BDF8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
-    <circle cx="256" cy="108" r="24" />
-    <path d="M236 138 L210 154 C194 166 186 196 172 246 L160 288 L178 294 L196 250 L214 198 L218 272 L206 346 L202 424 L224 424 L236 348 L256 294 L276 348 L288 424 L310 424 L306 346 L294 272 L298 198 L316 250 L334 294 L352 288 L340 246 C326 196 318 166 302 154 L276 138 Z" />
+  <!-- Top-right: Climbing carabiner -->
+  <g transform="translate(328 52)">
+    <path
+      d="M52,18 C88,12 124,38 118,86 C112,132 82,174 44,180 C16,184 4,162 12,128 L24,52 C28,32 36,21 52,18 Z"
+      fill="none"
+      stroke="#56C2DF"
+      stroke-width="24"
+      stroke-linejoin="round"
+    />
+    <rect x="4" y="70" width="28" height="44" rx="8" fill="#7DD3FC" transform="rotate(10 18 92)" />
   </g>
-  <!-- Harness waist band highlight -->
-  <rect x="216" y="256" width="80" height="16" rx="6" fill="#38BDF8" fill-opacity="0.88" />
+
+  <!-- Bottom-left: Orange bicycle -->
+  <g transform="translate(46 312)" fill="none" stroke="#F97316" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="32" cy="64" r="24" stroke="#1E293B" stroke-width="11" />
+    <circle cx="116" cy="64" r="24" stroke="#1E293B" stroke-width="11" />
+    <path d="M32,64 L66,64 L96,34 L54,34 Z" />
+    <path d="M66,64 L52,24 M116,64 L92,22 L106,22" />
+    <line x1="42" y1="24" x2="60" y2="24" stroke="#1E293B" stroke-width="8" />
+  </g>
+
+  <!-- Bottom-right: Home workout dumbbell + house -->
+  <g transform="translate(342 332)">
+    <path d="M32,48 L66,18 L100,48 L100,82 L32,82 Z" fill="none" stroke="#1E293B" stroke-width="9" stroke-linejoin="round" />
+    <rect x="20" y="64" width="68" height="12" rx="4" fill="#F97316" />
+    <rect x="12" y="54" width="12" height="32" rx="4" fill="#F97316" />
+    <rect x="84" y="54" width="12" height="32" rx="4" fill="#F97316" />
+    <rect x="2" y="60" width="8" height="20" rx="3" fill="#38BDF8" />
+    <rect x="98" y="60" width="8" height="20" rx="3" fill="#38BDF8" />
+  </g>
+
+  <!-- Centered anatomical figure -->
+  <g fill="#2C3E5B">
+    <circle cx="256" cy="86" r="25" />
+    <path d="M235,116 L204,134 C186,146 176,178 164,226 L154,268 L174,274 L190,232 L210,180 L214,256 L198,340 L194,434 L222,434 L236,342 L256,282 L276,342 L290,434 L318,434 L314,340 L298,256 L302,180 L322,232 L338,274 L358,268 L348,226 C336,178 326,146 308,134 L277,116 Z" />
+  </g>
+
+  <!-- Climbing harness -->
+  <rect x="210" y="232" width="92" height="20" rx="7" fill="#38BDF8" />
+  <rect x="250" y="228" width="12" height="34" rx="5" fill="#F97316" />
+  <path d="M206,244 C194,254 202,268 220,264 M306,244 C318,254 310,268 292,264" fill="none" stroke="#F97316" stroke-width="7" stroke-linecap="round" />
+  <rect x="200" y="274" width="46" height="16" rx="6" fill="#38BDF8" />
+  <rect x="266" y="274" width="46" height="16" rx="6" fill="#38BDF8" />
+
+  <!-- Joint/tendon load hotspots -->
+  <circle cx="204" cy="150" r="11" fill="#EF4444" />
+  <circle cx="308" cy="150" r="11" fill="#EF4444" />
+  <circle cx="192" cy="196" r="10" fill="#F97316" />
+  <circle cx="320" cy="196" r="10" fill="#F97316" />
+  <circle cx="170" cy="246" r="9" fill="#FACC15" />
+  <circle cx="342" cy="246" r="9" fill="#FACC15" />
+  <circle cx="222" cy="346" r="10" fill="#EF4444" />
+  <circle cx="290" cy="346" r="10" fill="#EF4444" />
 </svg>
