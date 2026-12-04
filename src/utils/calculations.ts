@@ -1516,7 +1516,7 @@ export function generateAiExportSummary(state: AppDataState, periodDays: number)
   };
 
   const lines: string[] = [
-    `# Přehled Trénink & Rovnováha 3.0 (období: posledních ${periodDays} dní)`,
+    `# Přehled KineLoad (období: posledních ${periodDays} dní)`,
     `Datum exportu: ${getTodayDateStr()}`,
     `Tělesná hmotnost: ${state.settings.bodyWeightKg} kg`,
     '',
@@ -1621,7 +1621,7 @@ export function generateCompactAiPrompt(state: AppDataState, question?: string):
   const lines = [
     ask,
     '',
-    `Kontext (Trénink & Rovnováha, ${getTodayDateStr(now)}):`,
+    `Kontext (KineLoad, ${getTodayDateStr(now)}):`,
     `- Připravenost: ${recovery.headline} · Doporučená pauza: ${recovery.pauseRecommendation.windowHoursLabel}`,
     `- Úchop: ${recovery.gripAndForearms.label} | Nohy: ${recovery.legsAndRebounds.label} | Únava: ${recovery.neuromuscularAndSystemic.label}`,
     `- Spánek: ${recovery.sleepAssessment.statusLabel} (norma ${recovery.sleepAssessment.baselineHours} h, cíl ${recovery.sleepAssessment.recommendedLabel}) | Check-in dnes: ${recovery.hasTodayCheckIn ? 'ano' : 'ne'}`,
@@ -2024,6 +2024,64 @@ export function getDailyLoadSeries(
       minutes,
       dominantSport,
       sports: Array.from(new Set(list.map((w) => w.sport))),
+    });
+  }
+
+  return result;
+}
+
+export interface WeeklyLoadSeriesPoint {
+  weekStartDate: string;
+  weekEndDate: string;
+  label: string;
+  au: number;
+  minutes: number;
+  workoutsCount: number;
+  sports: SportType[];
+}
+
+export function getWeeklyLoadSeries(
+  workouts: WorkoutEntry[],
+  periodDays: number = 60,
+  nowMs: number = Date.now()
+): WeeklyLoadSeriesPoint[] {
+  const weekCount = Math.max(4, Math.min(26, Math.round(periodDays / 7)));
+  const today = new Date(nowMs);
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const DAY_MS = 24 * 3600 * 1000;
+
+  const fmtDate = (ms: number) => {
+    const d = new Date(ms);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  };
+
+  const fmtShort = (ms: number) => {
+    const d = new Date(ms);
+    return `${d.getDate()}.${d.getMonth() + 1}.`;
+  };
+
+  const result: WeeklyLoadSeriesPoint[] = [];
+  for (let w = weekCount - 1; w >= 0; w--) {
+    const endMs = todayMidnight - w * 7 * DAY_MS;
+    const startMs = endMs - 6 * DAY_MS;
+    const startStr = fmtDate(startMs);
+    const endStr = fmtDate(endMs);
+
+    const inWeek = workouts.filter((item) => item.date >= startStr && item.date <= endStr);
+    const au = inWeek.reduce((acc, item) => acc + item.au, 0);
+    const minutes = inWeek.reduce((acc, item) => acc + item.durationMin, 0);
+
+    result.push({
+      weekStartDate: startStr,
+      weekEndDate: endStr,
+      label: w === 0 ? 'Teď' : fmtShort(endMs),
+      au,
+      minutes,
+      workoutsCount: inWeek.length,
+      sports: Array.from(new Set(inWeek.map((item) => item.sport))),
     });
   }
 

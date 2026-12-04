@@ -88,7 +88,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `trenink-rovnovaha-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `kineload-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     notify('Záloha JSON byla exportována.');

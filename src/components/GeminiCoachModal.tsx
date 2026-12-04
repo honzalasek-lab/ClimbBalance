@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, Send, Settings, Sparkles, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, RotateCcw, Send, Settings, Sparkles, X } from 'lucide-react';
 import { buildAiLaunchUrl, getAiProviderDefinition } from '../data/aiProviders';
 import { AiProviderId, AppDataState } from '../types/training';
 import { generateAiExportSummary, generateCompactAiPrompt } from '../utils/calculations';
@@ -9,6 +9,7 @@ interface GeminiCoachModalProps {
   onClose: () => void;
   state: AppDataState;
   onOpenAiSettings: () => void;
+  onSwitchToBuiltin: () => void;
 }
 
 interface ChatMessage {
@@ -28,16 +29,19 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
   onClose,
   state,
   onOpenAiSettings,
+  onSwitchToBuiltin,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [externalQuestion, setExternalQuestion] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const activeProviderId: AiProviderId = state.settings.preferredAiProvider ?? 'builtin_gemini';
   const providerDef = getAiProviderDefinition(activeProviderId);
@@ -52,15 +56,24 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     if (scrollEndRef.current) {
       scrollEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, loading]);
+  }, [messages, streamingText, loading]);
+
+  useEffect(() => {
+    if (!isOpen && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setLoading(false);
+      setStreamingText('');
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const buildFullClipboardText = (question?: string) => {
     const q = question?.trim();
     const intro = q
-      ? `Dotaz: ${q}\n\nPřikládám kompletní přehled z mého tréninkového deníku (Trénink & Rovnováha 3.0):`
-      : 'Ahoj, posílám ti kompletní přehled z mého tréninkového deníku (Trénink & Rovnováha 3.0). Prosím zhodnoť mou aktuální zátěž, únavu/šlachy a navrhni dnešní postup:';
+      ? `Dotaz: ${q}\n\nPřikládám kompletní přehled z mého tréninkového deníku (KineLoad):`
+      : 'Ahoj, posílám ti kompletní přehled z mého tréninkového deníku (KineLoad). Prosím zhodnoť mou aktuální zátěž, únavu/šlachy a navrhni dnešní postup:';
     return [intro, '', fullExportContext].join('\n');
   };
 
@@ -83,6 +96,43 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     return buildAiLaunchUrl(activeProviderId, state.settings.customAiUrl, compact);
   };
 
+  const sendMessageFallbackJson = async (
+    nextMessages: ChatMessage[],
+    signal: AbortSignal
+  ): Promise<string> => {
+    const res = await fetch('./api/gemini/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: nextMessages,
+        trainingContext: fullExportContext,
+      }),
+      signal,
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const rawText = await res.text();
+    let data: { reply?: string; error?: string } = {};
+    if (rawText && !contentType.includes('text/html')) {
+      try {
+        data = JSON.parse(rawText) as { reply?: string; error?: string };
+      } catch {
+        data = {};
+      }
+    }
+
+    if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
+      setBackendUnavailable(true);
+      throw new Error(
+        'Vestavěný AI chat vyžaduje běžící backend server (na čistě statickém hostingu bez serveru není dostupný).'
+      );
+    }
+
+    if (!res.ok || !data.reply) {
+      throw new Error(data.error || `Chyba serveru (${res.status}).`);
+    }
+    return data.reply;
+  };
+
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || loading) return;
@@ -92,44 +142,103 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     setInput('');
     setErrorMsg(null);
     setBackendUnavailable(false);
+    setStreamingText('');
     setLoading(true);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      const res = await fetch('/api/gemini/chat', {
+      const res = await fetch('./api/gemini/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: nextMessages,
           trainingContext: fullExportContext,
         }),
+        signal: controller.signal,
       });
+
       const contentType = res.headers.get('content-type') || '';
-      const rawText = await res.text();
-      let data: { reply?: string; error?: string } = {};
-      if (rawText && !contentType.includes('text/html')) {
-        try {
-          data = JSON.parse(rawText) as { reply?: string; error?: string };
-        } catch {
-          data = {};
+
+      // If SSE endpoint isn't available yet (e.g. older server), fallback cleanly to JSON endpoint
+      if (res.status === 404 || res.status === 405 || contentType.includes('application/json')) {
+        if (contentType.includes('application/json')) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errBody.error || `Chyba serveru (${res.status}).`);
+        }
+        const reply = await sendMessageFallbackJson(nextMessages, controller.signal);
+        setMessages((prev) => [...prev, { role: 'model', text: reply }]);
+        return;
+      }
+
+      if (contentType.includes('text/html') || !res.ok || !res.body) {
+        if (contentType.includes('text/html')) {
+          setBackendUnavailable(true);
+          throw new Error(
+            'Vestavěný AI chat vyžaduje běžící backend server (na čistě statickém hostingu bez serveru není dostupný).'
+          );
+        }
+        throw new Error(`Chyba spojení se serverem (${res.status}).`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let accumulated = '';
+      let streamError: string | null = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (!trimmedLine.startsWith('data:')) continue;
+          const jsonPart = trimmedLine.slice(5).trim();
+          if (!jsonPart) continue;
+          try {
+            const payload = JSON.parse(jsonPart) as {
+              chunk?: string;
+              done?: boolean;
+              error?: string;
+            };
+            if (payload.error) {
+              streamError = payload.error;
+            }
+            if (payload.chunk) {
+              accumulated += payload.chunk;
+              setStreamingText(accumulated);
+            }
+          } catch {
+            // Ignore malformed SSE line
+          }
         }
       }
 
-      if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
-        setBackendUnavailable(true);
-        throw new Error(
-          'Vestavěný AI chat běží jen ve verzi s backend serverem (na sdíleném/statickém webu nebo v offline PWA bez serveru není dostupný).'
-        );
+      if (streamError && !accumulated.trim()) {
+        throw new Error(streamError);
       }
 
-      if (!res.ok || !data.reply) {
-        throw new Error(data.error || `Chyba serveru (${res.status}).`);
+      const finalText = accumulated.trim();
+      if (!finalText) {
+        throw new Error('Gemini nevrátilo žádnou odpověď.');
       }
-      setMessages((prev) => [...prev, { role: 'model', text: data.reply! }]);
+
+      setStreamingText('');
+      setMessages((prev) => [...prev, { role: 'model', text: finalText }]);
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       const msg =
         err instanceof Error ? err.message : 'Nepodařilo se spojit s vestavěnou AI.';
+      setStreamingText('');
       setErrorMsg(msg);
     } finally {
+      abortControllerRef.current = null;
       setLoading(false);
     }
   };
@@ -146,7 +255,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl h-[88vh] sm:h-[80vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] text-[#E6E9ED] overflow-hidden"
+        className="w-full max-w-2xl h-[88vh] sm:h-[82vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] text-[#E6E9ED] overflow-hidden"
       >
         {/* Clean, Focused Header */}
         <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-white/[0.08] space-y-2.5">
@@ -159,12 +268,26 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
               <div className="min-w-0">
                 <h2 className="text-lg font-bold leading-tight">Konzultace s AI</h2>
                 <p className="text-xs text-[#9BA3AF] truncate">
-                  {activeLabel} · tréninková data připravena
+                  {activeLabel} · tréninková data připojena automaticky
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {isBuiltinMode && messages.length > 0 && !loading && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessages([]);
+                    setErrorMsg(null);
+                  }}
+                  aria-label="Nová konverzace"
+                  title="Nová konverzace"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#222830] text-[#CBD5E1] hover:text-white"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenAiSettings}
@@ -206,8 +329,8 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
               {messages.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-xs text-[#9BA3AF] leading-relaxed">
-                    Zeptej se rovnou — data za posledních 30 dní (tréninky, únava, prsty, spánek)
-                    se pošlou automaticky s každým dotazem:
+                    Zeptej se rovnou tady v okně — tvoje data za posledních 30 dní (tréninky,
+                    svalový objem, šlachy, únava i spánek) se pošlou automaticky s každým dotazem:
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {STARTER_PROMPTS.map((q) => (
@@ -241,7 +364,15 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                 </div>
               ))}
 
-              {loading && (
+              {loading && streamingText && (
+                <div className="flex justify-start">
+                  <div className="max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap bg-[#111518] border border-[#A8C7FA]/25 text-[#E6E9ED]">
+                    {streamingText}
+                  </div>
+                </div>
+              )}
+
+              {loading && !streamingText && (
                 <div className="flex justify-start">
                   <div className="rounded-2xl bg-[#111518] border border-white/[0.07] px-4 py-3 text-xs text-[#9BA3AF]">
                     AI analyzuje tvoje tréninky a regeneraci…
@@ -256,8 +387,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                     <div className="mt-0.5 leading-relaxed">{errorMsg}</div>
                     {backendUnavailable && (
                       <div className="mt-1 text-[11px] text-[#E2E8F0]">
-                        Tip: Otevři níže ChatGPT nebo Claude (rovnou předvyplní dotaz i data), případně
-                        přepni preferovanou AI v Nastavení.
+                        Tip: Otevři níže ChatGPT nebo Claude (rovnou předvyplní dotaz i data).
                       </div>
                     )}
                   </div>
@@ -269,31 +399,28 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                           : undefined;
                       const compactPrompt = generateCompactAiPrompt(state, lastUserQuestion);
                       const chatGptHref = buildAiLaunchUrl('chatgpt', undefined, compactPrompt);
-                      const geminiHref = buildAiLaunchUrl('gemini_web', undefined, compactPrompt);
                       return (
                         <>
+                          {lastUserQuestion && (
+                            <button
+                              type="button"
+                              onClick={() => sendMessage(lastUserQuestion)}
+                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-[11px] font-semibold text-[#062E6F]"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Zkusit znovu
+                            </button>
+                          )}
                           {chatGptHref && (
                             <a
                               href={chatGptHref}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => copyToClipboard(lastUserQuestion, 'ChatGPT')}
-                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-[11px] font-semibold text-[#062E6F]"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              Otevřít ChatGPT (s daty)
-                            </a>
-                          )}
-                          {geminiHref && (
-                            <a
-                              href={geminiHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => copyToClipboard(lastUserQuestion, 'Gemini')}
                               className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
                             >
                               <ExternalLink className="w-3.5 h-3.5 text-[#A8C7FA]" />
-                              Zkopírovat &amp; otevřít Gemini
+                              Otevřít ChatGPT (s daty)
                             </a>
                           )}
                           <button
@@ -303,13 +430,6 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                           >
                             <Copy className="w-3.5 h-3.5 text-[#A8C7FA]" />
                             Zkopírovat dotaz i data
-                          </button>
-                          <button
-                            type="button"
-                            onClick={onOpenAiSettings}
-                            className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#A8C7FA]"
-                          >
-                            Změnit AI v nastavení
                           </button>
                         </>
                       );
@@ -370,8 +490,22 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
             </div>
           </>
         ) : (
-          /* Single-Provider External AI Launch View */
+          /* Single-Provider External AI Launch View + One-Tap Switch to Built-in Chat */
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            <div className="rounded-2xl bg-[#111C2A] border border-[#A8C7FA]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-xs text-[#CBD5E1] leading-snug">
+                Nechceš kopírovat data a přepínat okna? Použij vestavěného AI poradce přímo tady.
+              </div>
+              <button
+                type="button"
+                onClick={onSwitchToBuiltin}
+                className="min-h-[38px] shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB]"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Chatovat přímo v aplikaci
+              </button>
+            </div>
+
             {!primaryLaunchHref ? (
               <div className="rounded-2xl bg-[#271609] border border-[#F97316]/40 p-4 text-xs text-[#FDBA74] space-y-2.5">
                 <div className="font-semibold">Vlastní AI odkaz není nastaven</div>
@@ -417,9 +551,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                 <p className="text-[11px] text-[#9BA3AF] leading-relaxed">
                   {providerDef.supportsUrlPrefill
                     ? `${activeLabel} automaticky předvyplní dotaz i přehled tréninků přímo do psacího pole. Kompletní 30denní export máš navíc zálohovaný ve schránce.`
-                    : activeProviderId === 'gemini_web'
-                      ? 'Webové Gemini bohužel ignoruje text z odkazu — dotaz i data se proto zkopírovaly do schránky, v Gemini stačí dát Vložit (Ctrl+V). Pokud chceš chat bez kopírování, přepni v Nastavení na „Vestavěná AI v aplikaci (Gemini)“.'
-                      : `Po kliknutí se dotaz i tréninková data zkopírují do schránky a otevře se ${activeLabel}.`}
+                    : `Po kliknutí se dotaz i tréninková data zkopírují do schránky a otevře se ${activeLabel}. Pro chat bez přepínání oken můžeš kdykoli kliknout výše na „Chatovat přímo v aplikaci“.`}
                 </p>
 
                 <div className="space-y-2 pt-1">

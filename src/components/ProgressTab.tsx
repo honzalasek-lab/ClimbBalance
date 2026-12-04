@@ -48,12 +48,13 @@ import {
   getRollingWorkouts,
   getSportLabel,
   getSupportLevelLabel,
+  getWeeklyLoadSeries,
 } from '../utils/calculations';
 
 interface ProgressTabProps {
   state: AppDataState;
-  periodDays: 7 | 30 | 90 | 365;
-  onPeriodDaysChange: (days: 7 | 30 | 90 | 365) => void;
+  periodDays: 7 | 30 | 60 | 90 | 365;
+  onPeriodDaysChange: (days: 7 | 30 | 60 | 90 | 365) => void;
   muscleStats: Record<MuscleGroupId, MuscleStats>;
   jointStats: Record<JointTendonId, JointTendonStats>;
   weeklyAuTrend: WeeklyAuTrend;
@@ -65,9 +66,9 @@ interface ProgressTabProps {
   onOpenGeminiCoach: () => void;
 }
 
-type PeriodDays = 7 | 30 | 90 | 365;
+type PeriodDays = 7 | 30 | 60 | 90 | 365;
 type ChartMetric = 'units' | 'hours' | 'au';
-type ProgressChartKind = 'by_sport' | 'timeline_au';
+type ProgressChartKind = 'by_sport' | 'timeline_au' | 'trend_line';
 
 const SPORT_ORDER: SportType[] = ['climbing', 'badminton', 'home', 'cycling'];
 const SPORT_COLORS: Record<SportType, string> = {
@@ -123,6 +124,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedAi, setCopiedAi] = useState(false);
   const [selectedTimelineIdx, setSelectedTimelineIdx] = useState<number | null>(null);
+  const [selectedWeekIdx, setSelectedWeekIdx] = useState<number | null>(null);
   const [showPatternInfo, setShowPatternInfo] = useState(false);
   const [showTimelineList, setShowTimelineList] = useState(false);
   const [summaryBgFailed, setSummaryBgFailed] = useState(false);
@@ -164,6 +166,17 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       ? dailySeries[selectedTimelineIdx]
       : dailySeries[dailySeries.length - 1];
 
+  const weeklyLineWindowDays = periodDays >= 30 ? periodDays : 60;
+  const weeklySeries = useMemo(
+    () => getWeeklyLoadSeries(state.workouts, weeklyLineWindowDays, nowMs),
+    [state.workouts, weeklyLineWindowDays, nowMs]
+  );
+  const activeWeekIdx =
+    selectedWeekIdx !== null && weeklySeries[selectedWeekIdx]
+      ? selectedWeekIdx
+      : weeklySeries.length - 1;
+  const activeWeekPoint = weeklySeries[activeWeekIdx] ?? weeklySeries[weeklySeries.length - 1];
+
   // Top 3 least loaded muscle groups over selected period
   const underloadedMuscles = useMemo(() => {
     return Object.values(muscleStats)
@@ -204,7 +217,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `trenink-rovnovaha-ai-prehled-${periodDays}d.md`;
+    a.download = `kineload-ai-prehled-${periodDays}d.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -213,11 +226,12 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     <div className="space-y-6">
       {/* Period Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-[#171B1F] p-1 border border-white/[0.07] w-full sm:w-auto">
+        <div className="grid grid-cols-5 gap-1 rounded-2xl bg-[#171B1F] p-1 border border-white/[0.07] w-full sm:w-auto">
           {(
             [
               { days: 7, label: '7 dní' },
               { days: 30, label: '30 dní' },
+              { days: 60, label: '60 dní' },
               { days: 90, label: '90 dní' },
               { days: 365, label: 'Rok' },
             ] as { days: PeriodDays; label: string }[]
@@ -226,7 +240,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               key={p.days}
               type="button"
               onClick={() => onPeriodDaysChange(p.days)}
-              className={`min-h-[42px] rounded-xl px-4 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[42px] rounded-xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 periodDays === p.days
                   ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
                   : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
@@ -352,7 +366,6 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       <ExerciseProgressCard
         workouts={state.workouts}
         periodDays={periodDays}
-        onSwitchPeriod={onPeriodDaysChange}
       />
 
       {/* Main Split: Anatomy Map + Dual-Type Charts & Underloaded Muscles */}
@@ -418,14 +431,14 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
         {/* Right Column (5 cols): 2-Type Switchable Charts + Supplements */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Switchable Chart Card (2 Types: Podle sportů vs Denní průběh AU) */}
+          {/* Switchable Chart Card (3 Types: Podle sportů, Denní AU, Spojnicový trend) */}
           <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06] w-full">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06] w-full">
                 <button
                   type="button"
                   onClick={() => setChartKind('by_sport')}
-                  className={`min-h-[36px] rounded-lg px-2 text-xs font-medium transition-colors ${
+                  className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
                     chartKind === 'by_sport'
                       ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
                       : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
@@ -436,13 +449,24 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartKind('timeline_au')}
-                  className={`min-h-[36px] rounded-lg px-2 text-xs font-medium transition-colors ${
+                  className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
                     chartKind === 'timeline_au'
                       ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
                       : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
                   }`}
                 >
-                  Denní průběh (AU)
+                  Denní (AU)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartKind('trend_line')}
+                  className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
+                    chartKind === 'trend_line'
+                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
+                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                  }`}
+                >
+                  Trend (spojnice)
                 </button>
               </div>
             </div>
@@ -498,7 +522,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   })}
                 </div>
               </div>
-            ) : (
+            ) : chartKind === 'timeline_au' ? (
               <div className="space-y-3">
                 <div className="text-[11px] text-[#9BA3AF]">
                   Posledních {timelineDaysCount} dní · klepni na den pro detail
@@ -554,6 +578,157 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   </div>
                 )}
               </div>
+            ) : (
+              (() => {
+                const maxWeekAu = Math.max(300, ...weeklySeries.map((w) => w.au));
+                const avgWeekAu = Math.round(
+                  weeklySeries.reduce((acc, w) => acc + w.au, 0) / Math.max(1, weeklySeries.length)
+                );
+                const svgW = 300;
+                const svgH = 128;
+                const padL = 32;
+                const padR = 12;
+                const padT = 14;
+                const padB = 22;
+                const plotW = svgW - padL - padR;
+                const plotH = svgH - padT - padB;
+                const pts = weeklySeries.map((w, idx) => {
+                  const x =
+                    weeklySeries.length === 1
+                      ? padL + plotW / 2
+                      : padL + (idx / (weeklySeries.length - 1)) * plotW;
+                  const y = padT + plotH - (w.au / maxWeekAu) * plotH;
+                  return { x, y, w };
+                });
+                const lineD = pts
+                  .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+                  .join(' ');
+                const areaD =
+                  pts.length >= 2
+                    ? `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+                    : '';
+                const avgY = padT + plotH - (avgWeekAu / maxWeekAu) * plotH;
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[11px] text-[#9BA3AF]">
+                      <span>Týdenní zátěž (posledních {weeklyLineWindowDays} dní)</span>
+                      <span className="font-mono-tabular text-[#CBD5E1]">
+                        Průměr {avgWeekAu} AU/týd.
+                      </span>
+                    </div>
+
+                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-36 overflow-visible">
+                      <defs>
+                        <linearGradient id="weeklyAuGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+
+                      {[0, Math.round(maxWeekAu / 2), maxWeekAu].map((tick, i) => {
+                        const y = padT + plotH - (tick / maxWeekAu) * plotH;
+                        return (
+                          <g key={i}>
+                            <line
+                              x1={padL}
+                              y1={y}
+                              x2={svgW - padR}
+                              y2={y}
+                              stroke="rgba(255,255,255,0.06)"
+                              strokeDasharray="3 3"
+                            />
+                            <text
+                              x={padL - 5}
+                              y={y + 3}
+                              textAnchor="end"
+                              fill="#9BA3AF"
+                              fontSize="8.5"
+                              className="font-mono-tabular"
+                            >
+                              {tick}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {avgWeekAu > 0 && (
+                        <line
+                          x1={padL}
+                          y1={avgY}
+                          x2={svgW - padR}
+                          y2={avgY}
+                          stroke="#94A3B8"
+                          strokeOpacity="0.4"
+                          strokeDasharray="4 4"
+                        />
+                      )}
+
+                      {areaD && <path d={areaD} fill="url(#weeklyAuGrad)" />}
+                      {pts.length >= 2 && (
+                        <path
+                          d={lineD}
+                          fill="none"
+                          stroke="#38BDF8"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      )}
+
+                      {pts.map((p, idx) => {
+                        const isSel = activeWeekIdx === idx;
+                        const showLabel =
+                          idx === 0 ||
+                          idx === pts.length - 1 ||
+                          idx === Math.floor(pts.length / 2);
+                        return (
+                          <g
+                            key={p.w.weekEndDate}
+                            onClick={() => setSelectedWeekIdx(idx)}
+                            className="cursor-pointer"
+                          >
+                            <circle cx={p.x} cy={p.y} r="12" fill="transparent" />
+                            <circle
+                              cx={p.x}
+                              cy={p.y}
+                              r={isSel ? 5 : 3.5}
+                              fill="#38BDF8"
+                              stroke={isSel ? '#E6E9ED' : '#111518'}
+                              strokeWidth="1.5"
+                            />
+                            {showLabel && (
+                              <text
+                                x={p.x}
+                                y={svgH - 4}
+                                textAnchor="middle"
+                                fill={isSel ? '#E6E9ED' : '#9BA3AF'}
+                                fontSize="8.5"
+                                className="font-mono-tabular"
+                              >
+                                {p.w.label}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+
+                    {activeWeekPoint && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-[#111518] px-3 py-2 text-xs">
+                        <span className="text-[#9BA3AF] font-mono-tabular">
+                          {formatCzShortDate(activeWeekPoint.weekStartDate)} –{' '}
+                          {formatCzShortDate(activeWeekPoint.weekEndDate)}
+                        </span>
+                        <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                          {activeWeekPoint.workoutsCount}× ·{' '}
+                          {(activeWeekPoint.minutes / 60).toFixed(1)} h · {activeWeekPoint.au} AU
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             )}
           </section>
 

@@ -52,7 +52,7 @@ export default function App() {
   const skipNextSaveRef = useRef<boolean>(initialLoadRef.current!.recoveredFromCorruption);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeTab, setActiveTab] = useState<MainTab>('overview');
-  const [progressPeriodDays, setProgressPeriodDays] = useState<7 | 30 | 90 | 365>(7);
+  const [progressPeriodDays, setProgressPeriodDays] = useState<7 | 30 | 60 | 90 | 365>(7);
   const [editingWorkout, setEditingWorkout] = useState<WorkoutEntry | null>(null);
   const [repeatingWorkout, setRepeatingWorkout] = useState<WorkoutEntry | null>(null);
 
@@ -197,10 +197,6 @@ export default function App() {
   };
 
   const handleOpenAiConsult = () => {
-    if (!state.settings.aiConfigured) {
-      openAiSettingsInTab();
-      return;
-    }
     triggerHaptic('tap', state.settings.hapticsEnabled);
     setGeminiCoachOpen(true);
   };
@@ -330,9 +326,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => switchTab('overview')}
-            className="text-base sm:text-lg font-bold tracking-tight text-[#E6E9ED] whitespace-nowrap shrink-0 text-left"
+            className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-[#E6E9ED] whitespace-nowrap shrink-0 text-left"
           >
-            Trénink &amp; Rovnováha
+            <img
+              src="./pwa-192x192.png"
+              alt=""
+              aria-hidden="true"
+              className="h-7 w-7 rounded-lg object-cover border border-[#38BDF8]/35 shrink-0"
+            />
+            <span>KineLoad</span>
           </button>
 
           {/* Zone 2: Desktop nav links (single-line) */}
@@ -590,6 +592,17 @@ export default function App() {
         onClose={() => setGeminiCoachOpen(false)}
         state={state}
         onOpenAiSettings={openAiSettingsInTab}
+        onSwitchToBuiltin={() => {
+          triggerHaptic('tap', state.settings.hapticsEnabled);
+          setState((prev) => ({
+            ...prev,
+            settings: {
+              ...prev.settings,
+              preferredAiProvider: 'builtin_gemini',
+              aiConfigured: true,
+            },
+          }));
+        }}
       />
     </div>
   );

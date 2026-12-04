@@ -23,8 +23,8 @@ export default defineConfig(({command}) => {
         ],
         manifest: {
           id: './',
-          name: 'Trénink & Rovnováha 3.0',
-          short_name: 'Trénink 3.0',
+          name: 'KineLoad',
+          short_name: 'KineLoad',
           description:
             'Osobní tréninkový deník, anatomická analýza zátěže a inteligentní sledování regenerace.',
           theme_color: '#0E1113',

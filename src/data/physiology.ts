@@ -728,7 +728,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     cycling: {},
   },
   preferredAiProvider: 'builtin_gemini',
-  aiConfigured: false,
+  aiConfigured: true,
   customAiName: 'Vlastní AI',
   customAiUrl: '',
 };
