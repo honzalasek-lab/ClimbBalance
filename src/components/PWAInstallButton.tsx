@@ -30,16 +30,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
 
     return (
       <>
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-[#161E28] border border-[#A8C7FA]/25 px-4 py-3">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-accent-soft border border-accent/35 px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A8C7FA]/15 text-[#A8C7FA]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
               <Smartphone className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-semibold text-[#E6E9ED] truncate">
+              <div className="text-xs sm:text-sm font-semibold text-ink truncate">
                 Nainstalovat jako aplikaci do mobilu
               </div>
-              <div className="text-[11px] text-[#9BA3AF] truncate">
+              <div className="text-[11px] text-ink-muted truncate">
                 Spouštění na celou obrazovku bez lišty prohlížeče a práce offline
               </div>
             </div>
@@ -49,7 +49,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <button
               type="button"
               onClick={handleAction}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 py-1.5 text-xs font-bold text-[#062E6F] hover:bg-[#BED6FB] active:scale-[0.98] transition-all"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-accent-fg hover:bg-accent-hover active:scale-[0.98] transition-all"
             >
               <Download className="w-3.5 h-3.5" />
               {isIOS ? 'Jak přidat' : 'Instalovat'}
@@ -58,7 +58,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
               type="button"
               onClick={() => setDismissedBanner(true)}
               aria-label="Skrýt výzvu k instalaci"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-[#9BA3AF] hover:bg-white/[0.06] hover:text-[#E6E9ED]"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-ink-muted hover:bg-elevated hover:text-ink transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -74,16 +74,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
 
   return (
     <>
-      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm dark:shadow-none">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#A8C7FA]/15 text-[#A8C7FA]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-[#E6E9ED]">
+            <h2 className="text-base font-semibold text-ink">
               Aplikace do mobilu (PWA)
             </h2>
-            <p className="text-xs text-[#9BA3AF] leading-relaxed mt-0.5">
+            <p className="text-xs text-ink-muted leading-relaxed mt-0.5">
               {isInstallable
                 ? 'Přidej aplikaci na plochu telefonu — poběží samostatně bez lišty prohlížeče i bez internetu.'
                 : isIOS
@@ -96,7 +96,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <button
           type="button"
           onClick={handleAction}
-          className="min-h-[44px] shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#A8C7FA] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#062E6F] hover:bg-[#BED6FB] active:scale-[0.98] transition-all"
+          className="min-h-[44px] shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-2.5 text-xs sm:text-sm font-bold text-accent-fg hover:bg-accent-hover active:scale-[0.98] transition-all"
         >
           {isInstallable ? (
             <>
@@ -131,14 +131,14 @@ const InstallGuideModal: React.FC<{ isIOS: boolean; onClose: () => void }> = ({
   >
     <div
       onClick={(e) => e.stopPropagation()}
-      className="w-full max-w-sm rounded-3xl bg-[#171B1F] border border-white/[0.1] p-5 text-[#E6E9ED] space-y-4 shadow-2xl"
+      className="w-full max-w-sm rounded-3xl bg-surface border border-line-strong p-5 text-ink space-y-4 shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold">
+          <h3 className="text-base font-bold text-ink">
             {isIOS ? 'Instalace na iPhone / iPad' : 'Instalace na plochu'}
           </h3>
-          <p className="text-xs text-[#9BA3AF] mt-0.5">
+          <p className="text-xs text-ink-muted mt-0.5">
             Samostatná aplikace bez lišty prohlížeče
           </p>
         </div>
@@ -146,31 +146,31 @@ const InstallGuideModal: React.FC<{ isIOS: boolean; onClose: () => void }> = ({
           type="button"
           onClick={onClose}
           aria-label="Zavřít návod"
-          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED]"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-elevated hover:bg-elevated-hover text-ink transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {isIOS ? (
-        <ol className="space-y-2.5 text-xs sm:text-sm text-[#CBD5E1] list-decimal list-inside leading-relaxed">
+        <ol className="space-y-2.5 text-xs sm:text-sm text-ink-secondary list-decimal list-inside leading-relaxed">
           <li>
-            Otevři tuto stránku v prohlížeči <strong className="text-white">Safari</strong>.
+            Otevři tuto stránku v prohlížeči <strong className="text-ink">Safari</strong>.
           </li>
           <li>
-            Klepni na ikonu <strong className="text-[#A8C7FA]">Sdílet</strong> ve spodní liště.
+            Klepni na ikonu <strong className="text-accent">Sdílet</strong> ve spodní liště.
           </li>
           <li>
-            Sjeď níže a zvol <strong className="text-white">Přidat na plochu</strong>.
+            Sjeď níže a zvol <strong className="text-ink">Přidat na plochu</strong>.
           </li>
         </ol>
       ) : (
-        <ol className="space-y-2.5 text-xs sm:text-sm text-[#CBD5E1] list-decimal list-inside leading-relaxed">
+        <ol className="space-y-2.5 text-xs sm:text-sm text-ink-secondary list-decimal list-inside leading-relaxed">
           <li>
-            V prohlížeči Chrome nebo Edge otevři menu <strong className="text-white">⋮</strong> vpravo nahoře.
+            V prohlížeči Chrome nebo Edge otevři menu <strong className="text-ink">⋮</strong> vpravo nahoře.
           </li>
           <li>
-            Zvol <strong className="text-[#A8C7FA]">Přidat na plochu</strong> nebo <strong className="text-white">Nainstalovat aplikaci</strong>.
+            Zvol <strong className="text-accent">Přidat na plochu</strong> nebo <strong className="text-ink">Nainstalovat aplikaci</strong>.
           </li>
         </ol>
       )}
@@ -178,7 +178,7 @@ const InstallGuideModal: React.FC<{ isIOS: boolean; onClose: () => void }> = ({
       <button
         type="button"
         onClick={onClose}
-        className="w-full min-h-[44px] rounded-2xl bg-[#222830] text-sm font-semibold text-[#E6E9ED] hover:bg-[#2B333E]"
+        className="w-full min-h-[44px] rounded-2xl bg-elevated hover:bg-elevated-hover text-sm font-semibold text-ink transition-colors"
       >
         Rozumím
       </button>

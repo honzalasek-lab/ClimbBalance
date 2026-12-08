@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  BarChart3,
   Bike,
   Check,
   ChevronDown,
@@ -10,9 +11,11 @@ import {
   Download,
   Dumbbell,
   Feather,
+  History,
   Info,
   Mountain,
   Pencil,
+  Pill,
   Repeat,
   Sparkles,
   Trash2,
@@ -25,6 +28,8 @@ import sportCyclingImg from '../assets/images/sport_cycling_1796244675214.jpg';
 import sportHomeWorkoutImg from '../assets/images/sport_home_mat_1796246279932.jpg';
 import { AnatomyMap } from './AnatomyMap';
 import { ExerciseProgressCard } from './ExerciseProgressCard';
+import { SportVectorIcon } from './SportVectorIcon';
+import { SPORT_VISUAL_THEMES } from '../data/sportThemes';
 import { SYMPTOM_AREA_LABELS } from '../data/physiology';
 import {
   AnatomyMapMode,
@@ -125,6 +130,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   const [copiedAi, setCopiedAi] = useState(false);
   const [selectedTimelineIdx, setSelectedTimelineIdx] = useState<number | null>(null);
   const [selectedWeekIdx, setSelectedWeekIdx] = useState<number | null>(null);
+  const [showAnatomyInfo, setShowAnatomyInfo] = useState(false);
   const [showPatternInfo, setShowPatternInfo] = useState(false);
   const [showTimelineList, setShowTimelineList] = useState(false);
   const [summaryBgFailed, setSummaryBgFailed] = useState(false);
@@ -149,9 +155,27 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     sportMetrics[w.sport].au += w.au;
   }
 
+  const enabledSports: SportType[] =
+    state.settings.enabledSports && state.settings.enabledSports.length > 0
+      ? state.settings.enabledSports
+      : SPORT_ORDER;
+  const showSupplements = state.settings.showSupplements !== false;
+  const showMorningCheckIn = state.settings.showMorningCheckIn !== false;
+  const showExternalAiExports = Boolean(state.settings.showExternalAiExports);
+  const showHandDetail =
+    state.settings.showHandDetail !== false && enabledSports.includes('climbing');
+  const showHomeExerciseProgress =
+    enabledSports.includes('home') || state.workouts.some((w) => w.sport === 'home');
+
+  const visibleSports = SPORT_ORDER.filter(
+    (sp) => enabledSports.includes(sp) || sportMetrics[sp][chartMetric] > 0
+  );
+
   const maxChartVal = Math.max(
     1,
-    ...SPORT_ORDER.map((sp) => sportMetrics[sp][chartMetric])
+    ...(visibleSports.length > 0 ? visibleSports : SPORT_ORDER).map(
+      (sp) => sportMetrics[sp][chartMetric]
+    )
   );
 
   // Timeline bar chart series (7 days or 14 days for compact visual)
@@ -226,7 +250,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     <div className="space-y-6">
       {/* Period Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-5 gap-1 rounded-2xl bg-[#171B1F] p-1 border border-white/[0.07] w-full sm:w-auto">
+        <div className="grid grid-cols-5 gap-1 rounded-2xl bg-surface/95 backdrop-blur-md p-1 border border-line-strong shadow-sm dark:shadow-none w-full sm:w-auto">
           {(
             [
               { days: 7, label: '7 dní' },
@@ -242,8 +266,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               onClick={() => onPeriodDaysChange(p.days)}
               className={`min-h-[42px] rounded-xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 periodDays === p.days
-                  ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                  : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                  ? 'bg-accent text-accent-fg font-semibold shadow-sm'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {p.label}
@@ -255,32 +279,36 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           <button
             type="button"
             onClick={onOpenGeminiCoach}
-            className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#A8C7FA] px-3.5 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB] whitespace-nowrap"
+            className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-accent px-3.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover shadow-sm whitespace-nowrap transition-colors"
           >
             <Sparkles className="w-4 h-4" />
             Konzultace s AI
           </button>
-          <button
-            type="button"
-            onClick={handleCopyAiExport}
-            className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#1E252D] border border-white/[0.08] px-3.5 text-xs font-semibold text-[#A8C7FA] hover:bg-[#27303A] whitespace-nowrap"
-          >
-            {copiedAi ? <Check className="w-4 h-4 text-[#4ADE80]" /> : <Copy className="w-4 h-4" />}
-            {copiedAi ? 'Zkopírováno' : 'Export pro AI'}
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadAiExport}
-            aria-label="Stáhnout AI přehled jako soubor"
-            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-[#1E252D] border border-white/[0.08] text-[#CBD5E1] hover:bg-[#27303A]"
-          >
-            <Download className="w-4 h-4" />
-          </button>
+          {showExternalAiExports && (
+            <>
+              <button
+                type="button"
+                onClick={handleCopyAiExport}
+                className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-elevated border border-line-strong px-3.5 text-xs font-semibold text-accent hover:bg-elevated-hover whitespace-nowrap transition-colors"
+              >
+                {copiedAi ? <Check className="w-4 h-4 text-emerald-600 dark:text-[#4ADE80]" /> : <Copy className="w-4 h-4" />}
+                {copiedAi ? 'Zkopírováno' : 'Export pro AI'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadAiExport}
+                aria-label="Stáhnout AI přehled jako soubor"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-elevated border border-line-strong text-ink-secondary hover:bg-elevated-hover transition-colors"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Unified Atmospheric 4-Metric Summary Card */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#131820] p-4 sm:p-5">
+      {/* Unified Atmospheric 4-Metric Summary Card (Dark-scrimmed photo plate for high contrast in both modes) */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/[0.1] bg-[#131820] shadow-md dark:shadow-none p-4 sm:p-5">
         {!summaryBgFailed && (
           <img
             src={climberHeroBanner}
@@ -363,26 +391,47 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       </section>
 
       {/* Home Strength Exercise Progression Chart */}
-      <ExerciseProgressCard
-        workouts={state.workouts}
-        periodDays={periodDays}
-      />
+      {showHomeExerciseProgress && (
+        <ExerciseProgressCard
+          workouts={state.workouts}
+          periodDays={periodDays}
+        />
+      )}
 
       {/* Main Split: Anatomy Map + Dual-Type Charts & Underloaded Muscles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Anatomy Map (7 cols) */}
         <section
           id="anatomy-map-section"
-          className="lg:col-span-7 scroll-mt-16 md:scroll-mt-20 rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3"
+          className="lg:col-span-7 scroll-mt-16 md:scroll-mt-20 rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong shadow-sm dark:shadow-none p-4 sm:p-5 space-y-3"
         >
-          <div>
-            <h2 className="text-lg font-bold text-[#E6E9ED]">
-              Anatomická analýza zátěže
-            </h2>
-            <p className="text-[11px] text-[#9BA3AF]">
-              Jednotka „v.s.“ = vážené série (přímé série × 1,0 + nepřímé zapojení ze sportů)
-            </p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <Activity className="w-4 h-4" />
+              </div>
+              <div className="flex items-center gap-0.5 min-w-0">
+                <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-ink truncate">
+                  Anatomická analýza zátěže
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAnatomyInfo((v) => !v)}
+                  aria-label="Co znamená jednotka v.s."
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-elevated/60 shrink-0"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
+
+          {showAnatomyInfo && (
+            <p className="rounded-xl bg-inset border border-line px-3 py-2 text-xs text-ink-muted leading-relaxed">
+              Jednotka „v.s.“ = vážené série (přímé série × 1,0 + nepřímé zapojení ze sportů).
+              Klepnutím na sval nebo kloub zobrazíš detail zátěže.
+            </p>
+          )}
 
           <AnatomyMap
             mode={mapMode}
@@ -390,13 +439,14 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             muscleStats={muscleStats}
             jointStats={jointStats}
             periodDays={periodDays}
+            showHandDetail={showHandDetail}
             onSelectMuscle={onSelectMuscle}
             onSelectJoint={onSelectJoint}
           />
 
           {/* Period Balance: Least loaded muscles with subtle stimulus fill */}
-          <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-2">
-            <div className="text-xs font-semibold text-[#E6E9ED]">
+          <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-2">
+            <div className="text-xs font-semibold text-ink">
               Nejméně zatížené partie{' '}
               {periodDays === 365 ? 'za poslední rok' : `za posledních ${periodDays} dní`}
             </div>
@@ -409,16 +459,16 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => onSelectMuscle(m.id)}
-                    className="relative overflow-hidden rounded-xl bg-[#171B1F] border border-white/[0.06] px-2.5 py-2.5 text-left hover:border-[#A8C7FA]/40 transition-colors"
+                    className="relative overflow-hidden rounded-xl bg-surface border border-line px-2.5 py-2.5 text-left hover:border-accent/50 transition-colors"
                   >
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 left-0 bg-[#5D8466]/15 transition-all"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-500/15 transition-all"
                       style={{ width: `${fillPct}%` }}
                     />
                     <div className="relative z-10">
-                      <div className="text-[11px] font-medium text-[#E6E9ED] truncate">{m.name}</div>
-                      <div className="font-mono-tabular text-[11px] text-[#87AE8F] font-semibold">
+                      <div className="text-[11px] font-medium text-ink truncate">{m.name}</div>
+                      <div className="font-mono-tabular text-[11px] text-emerald-700 dark:text-[#87AE8F] font-semibold">
                         {m.weightedVolumePeriod} v.s.
                       </div>
                     </div>
@@ -429,19 +479,28 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
         </section>
 
-        {/* Right Column (5 cols): 2-Type Switchable Charts + Supplements */}
+        {/* Right Column (5 cols): Switchable Charts + Supplements */}
         <div className="lg:col-span-5 space-y-5">
           {/* Switchable Chart Card (3 Types: Podle sportů, Denní AU, Spojnicový trend) */}
-          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-4">
+          <section className="rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong shadow-sm dark:shadow-none p-4 sm:p-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-[#38BDF8]">
+                <BarChart3 className="w-4 h-4" />
+              </div>
+              <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-ink">
+                Rozložení a trend zátěže
+              </h2>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06] w-full">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-inset p-1 border border-line w-full">
                 <button
                   type="button"
                   onClick={() => setChartKind('by_sport')}
                   className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
                     chartKind === 'by_sport'
-                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg font-semibold'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   Podle sportů
@@ -451,8 +510,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   onClick={() => setChartKind('timeline_au')}
                   className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
                     chartKind === 'timeline_au'
-                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg font-semibold'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   Denní (AU)
@@ -462,8 +521,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   onClick={() => setChartKind('trend_line')}
                   className={`min-h-[36px] rounded-lg px-2 text-[11px] sm:text-xs font-medium transition-colors ${
                     chartKind === 'trend_line'
-                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg font-semibold'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   Trend (spojnice)
@@ -473,7 +532,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
             {chartKind === 'by_sport' ? (
               <div className="space-y-3.5">
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#111518] p-1 border border-white/[0.06]">
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-inset p-1 border border-line">
                   {(
                     [
                       { id: 'units', label: 'Jednotky' },
@@ -485,10 +544,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => setChartMetric(m.id)}
-                      className={`min-h-[34px] rounded-lg px-2 text-xs font-medium ${
+                      className={`min-h-[34px] rounded-lg px-2 text-xs font-medium transition-colors ${
                         chartMetric === m.id
-                          ? 'bg-[#1E252D] text-[#A8C7FA] font-semibold'
-                          : 'text-[#9BA3AF]'
+                          ? 'bg-surface text-accent font-semibold shadow-sm dark:bg-elevated dark:shadow-none'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
                       {m.label}
@@ -497,23 +556,32 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 </div>
 
                 <div className="space-y-3">
-                  {SPORT_ORDER.map((sp) => {
+                  {(visibleSports.length > 0 ? visibleSports : SPORT_ORDER).map((sp) => {
                     const raw = sportMetrics[sp][chartMetric];
                     const pct = Math.round((raw / maxChartVal) * 100);
                     const formatted =
                       chartMetric === 'hours' ? `${raw.toFixed(1)} h` : Math.round(raw);
+                    const spTheme = SPORT_VISUAL_THEMES[sp];
                     return (
                       <div key={sp} className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#E6E9ED]">{getSportLabel(sp)}</span>
-                          <span className="font-mono-tabular text-[#CBD5E1]">{formatted}</span>
+                          <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${spTheme.iconBoxClass}`}
+                            >
+                              <SportVectorIcon sport={sp} className="w-3.5 h-3.5" />
+                            </span>
+                            <span>{getSportLabel(sp)}</span>
+                          </span>
+                          <span className={`font-mono-tabular font-bold ${spTheme.textAccentClass}`}>
+                            {formatted}
+                          </span>
                         </div>
-                        <div className="h-3 w-full rounded-full bg-[#111518] overflow-hidden">
+                        <div className="h-3 w-full rounded-full bg-inset overflow-hidden">
                           <div
-                            className="h-full rounded-full transition-all duration-300"
+                            className={`h-full rounded-full transition-all duration-300 ${spTheme.barBgClass}`}
                             style={{
                               width: `${Math.max(raw > 0 ? 4 : 0, pct)}%`,
-                              backgroundColor: SPORT_COLORS[sp],
                             }}
                           />
                         </div>
@@ -524,7 +592,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               </div>
             ) : chartKind === 'timeline_au' ? (
               <div className="space-y-3">
-                <div className="text-[11px] text-[#9BA3AF]">
+                <div className="text-[11px] text-ink-muted">
                   Posledních {timelineDaysCount} dní · klepni na den pro detail
                 </div>
                 <div className="flex items-end justify-between gap-1 h-32 pt-2">
@@ -533,7 +601,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       day.au > 0 ? Math.max(10, Math.round((day.au / maxDailyAu) * 100)) : 4;
                     const barColor = day.dominantSport
                       ? SPORT_COLORS[day.dominantSport]
-                      : 'rgba(255,255,255,0.12)';
+                      : 'rgba(148,163,184,0.28)';
                     const isSelected = activeTimelineDay?.date === day.date;
                     return (
                       <button
@@ -545,7 +613,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                         <div className="w-full flex-1 flex items-end justify-center">
                           <div
                             className={`w-full max-w-[20px] rounded-t-md transition-all ${
-                              isSelected ? 'ring-2 ring-white/80' : 'opacity-90'
+                              isSelected ? 'ring-2 ring-ink/75' : 'opacity-90'
                             }`}
                             style={{
                               height: `${heightPct}%`,
@@ -555,7 +623,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                         </div>
                         <span
                           className={`text-[9px] font-mono-tabular ${
-                            isSelected ? 'text-[#E6E9ED] font-semibold' : 'text-[#9BA3AF]'
+                            isSelected ? 'text-ink font-semibold' : 'text-ink-muted'
                           }`}
                         >
                           {timelineDaysCount <= 7 || idx % 2 === 0 ? day.shortDay : ''}
@@ -566,11 +634,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 </div>
 
                 {activeTimelineDay && (
-                  <div className="flex items-center justify-between rounded-xl bg-[#111518] px-3 py-2 text-xs">
-                    <span className="text-[#9BA3AF]">
+                  <div className="flex items-center justify-between rounded-xl bg-inset border border-line px-3 py-2 text-xs">
+                    <span className="text-ink-muted">
                       {formatCzShortDate(activeTimelineDay.date)}
                     </span>
-                    <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                    <span className="font-mono-tabular font-semibold text-ink">
                       {activeTimelineDay.au > 0
                         ? `${activeTimelineDay.minutes} min · ${activeTimelineDay.au} AU`
                         : 'Odpočinek'}
@@ -611,18 +679,18 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
                 return (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-[11px] text-[#9BA3AF]">
+                    <div className="flex items-center justify-between text-[11px] text-ink-muted">
                       <span>Týdenní zátěž (posledních {weeklyLineWindowDays} dní)</span>
-                      <span className="font-mono-tabular text-[#CBD5E1]">
+                      <span className="font-mono-tabular font-semibold text-ink-secondary">
                         Průměr {avgWeekAu} AU/týd.
                       </span>
                     </div>
 
-                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-36 overflow-visible">
+                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-36 overflow-visible text-ink-muted">
                       <defs>
                         <linearGradient id="weeklyAuGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
-                          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.02" />
+                          <stop offset="0%" stopColor="#0284C7" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="#0284C7" stopOpacity="0.02" />
                         </linearGradient>
                       </defs>
 
@@ -635,14 +703,15 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                               y1={y}
                               x2={svgW - padR}
                               y2={y}
-                              stroke="rgba(255,255,255,0.06)"
+                              stroke="currentColor"
+                              strokeOpacity="0.16"
                               strokeDasharray="3 3"
                             />
                             <text
                               x={padL - 5}
                               y={y + 3}
                               textAnchor="end"
-                              fill="#9BA3AF"
+                              fill="currentColor"
                               fontSize="8.5"
                               className="font-mono-tabular"
                             >
@@ -658,8 +727,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                           y1={avgY}
                           x2={svgW - padR}
                           y2={avgY}
-                          stroke="#94A3B8"
-                          strokeOpacity="0.4"
+                          stroke="currentColor"
+                          strokeOpacity="0.45"
                           strokeDasharray="4 4"
                         />
                       )}
@@ -669,8 +738,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                         <path
                           d={lineD}
                           fill="none"
-                          stroke="#38BDF8"
-                          strokeWidth="2.2"
+                          stroke="#0EA5E9"
+                          strokeWidth="2.4"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
@@ -693,8 +762,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                               cx={p.x}
                               cy={p.y}
                               r={isSel ? 5 : 3.5}
-                              fill="#38BDF8"
-                              stroke={isSel ? '#E6E9ED' : '#111518'}
+                              fill="#0EA5E9"
+                              stroke={isSel ? 'var(--color-ink)' : 'var(--color-surface)'}
                               strokeWidth="1.5"
                             />
                             {showLabel && (
@@ -702,7 +771,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                                 x={p.x}
                                 y={svgH - 4}
                                 textAnchor="middle"
-                                fill={isSel ? '#E6E9ED' : '#9BA3AF'}
+                                fill={isSel ? 'var(--color-ink)' : 'currentColor'}
                                 fontSize="8.5"
                                 className="font-mono-tabular"
                               >
@@ -715,12 +784,12 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                     </svg>
 
                     {activeWeekPoint && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl bg-[#111518] px-3 py-2 text-xs">
-                        <span className="text-[#9BA3AF] font-mono-tabular">
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-inset border border-line px-3 py-2 text-xs">
+                        <span className="text-ink-muted font-mono-tabular">
                           {formatCzShortDate(activeWeekPoint.weekStartDate)} –{' '}
                           {formatCzShortDate(activeWeekPoint.weekEndDate)}
                         </span>
-                        <span className="font-mono-tabular font-semibold text-[#E6E9ED]">
+                        <span className="font-mono-tabular font-semibold text-ink">
                           {activeWeekPoint.workoutsCount}× ·{' '}
                           {(activeWeekPoint.minutes / 60).toFixed(1)} h · {activeWeekPoint.au} AU
                         </span>
@@ -733,61 +802,74 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </section>
 
           {/* Compact Supplement Strip */}
-          <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] px-4 py-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#E6E9ED]">
-                Suplementace v období
-              </h2>
-              <span className="text-[11px] font-mono-tabular text-[#9BA3AF]">
-                {supEntries.length}/{periodDays} dnů
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              {[
-                { label: 'Kreatin', count: supTotals.creatine },
-                { label: 'D3', count: supTotals.vitaminD3 },
-                { label: 'Hořčík', count: supTotals.magnesium },
-                { label: 'Omega-3', count: supTotals.omega3 },
-              ].map((sup) => (
-                <div
-                  key={sup.label}
-                  className="rounded-xl bg-[#111518] px-2.5 py-2 flex items-center justify-between gap-1.5"
-                >
-                  <span className="inline-flex items-center gap-1 text-[#CBD5E1] truncate">
-                    <Check className="w-3 h-3 text-[#4ADE80] shrink-0" />
-                    <span className="truncate">{sup.label}</span>
-                  </span>
-                  <span className="font-mono-tabular font-semibold text-[#E6E9ED] shrink-0">
-                    {sup.count}×
-                  </span>
+          {showSupplements && (
+            <section className="rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong shadow-sm dark:shadow-none p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-[#4ADE80]">
+                    <Pill className="w-3.5 h-3.5" />
+                  </div>
+                  <h2 className="text-sm sm:text-base font-bold tracking-tight text-ink truncate">
+                    Suplementace v období
+                  </h2>
                 </div>
-              ))}
-            </div>
-          </section>
+                <span className="text-[11px] font-mono-tabular font-semibold text-ink-muted shrink-0">
+                  {supEntries.length}/{periodDays} dnů
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {[
+                  { label: 'Kreatin', count: supTotals.creatine },
+                  { label: 'D3', count: supTotals.vitaminD3 },
+                  { label: 'Hořčík', count: supTotals.magnesium },
+                  { label: 'Omega-3', count: supTotals.omega3 },
+                ].map((sup) => (
+                  <div
+                    key={sup.label}
+                    className="rounded-xl bg-inset border border-line px-2.5 py-2 flex items-center justify-between gap-1.5"
+                  >
+                    <span className="inline-flex items-center gap-1 text-ink-secondary truncate">
+                      <Check className="w-3 h-3 text-emerald-600 dark:text-[#4ADE80] shrink-0" />
+                      <span className="truncate">{sup.label}</span>
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-ink shrink-0">
+                      {sup.count}×
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
 
       {/* Longitudinal Joint/Tendon Observations & Collapsible Timeline */}
-      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
+      {(showMorningCheckIn || state.checkIns.length > 0) && (
+      <section className="rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong shadow-sm dark:shadow-none p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5">
-            <h2 className="text-base font-semibold text-[#E6E9ED]">
-              Vývoj obtíží a ranních check-inů
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowPatternInfo((v) => !v)}
-              aria-label="Informace ke sledování vzorců"
-              className="min-h-[44px] min-w-[44px] -my-2 flex items-center justify-center rounded-xl text-[#9BA3AF] hover:text-[#E6E9ED] hover:bg-white/[0.04]"
-            >
-              <Info className="w-4 h-4" />
-            </button>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-[#FBBF24]">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-0.5 min-w-0">
+              <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-ink truncate">
+                Vývoj obtíží a check-inů
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPatternInfo((v) => !v)}
+                aria-label="Informace ke sledování vzorců"
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-elevated/60 shrink-0"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           {timeline.length > 0 && (
             <button
               type="button"
               onClick={() => setShowTimelineList((v) => !v)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#A8C7FA] min-h-[36px]"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-accent min-h-[36px]"
             >
               {showTimelineList ? 'Skrýt osu' : 'Denní osa'}
               {showTimelineList ? (
@@ -800,7 +882,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         </div>
 
         {showPatternInfo && (
-          <p className="rounded-xl bg-[#111518] px-3 py-2 text-xs text-[#9BA3AF] leading-relaxed">
+          <p className="rounded-xl bg-inset border border-line px-3 py-2 text-xs text-ink-muted leading-relaxed">
             Aplikace sleduje vzorce mezi zátěží a následnou ranní citlivostí. Časová souvislost
             sama o sobě neprokazuje příčinu bolesti.
           </p>
@@ -811,35 +893,35 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             {symptomObservations.map((obs) => (
               <div
                 key={obs.area}
-                className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-1"
+                className="rounded-2xl bg-inset border border-line p-3.5 space-y-1"
               >
-                <div className="text-xs font-semibold text-[#FBBF24]">
+                <div className="text-xs font-semibold text-amber-700 dark:text-[#FBBF24]">
                   {obs.areaLabel} ({obs.occurrences30d}× za 30 dní)
                 </div>
-                <p className="text-xs text-[#CBD5E1] leading-relaxed">{obs.summary}</p>
+                <p className="text-xs text-ink-secondary leading-relaxed">{obs.summary}</p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[#9BA3AF]">
+          <p className="text-xs text-ink-muted">
             V posledních 30 dnech nebyly opakované kloubní obtíže.
           </p>
         )}
 
         {showTimelineList && timeline.length > 0 && (
-          <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.05]">
+          <div className="divide-y divide-line rounded-2xl bg-inset border border-line">
             {timeline.slice(0, 10).map((dayItem) => (
               <div key={dayItem.date} className="px-4 py-3 text-xs space-y-1">
-                <div className="flex items-center justify-between font-semibold text-[#E6E9ED]">
+                <div className="flex items-center justify-between font-semibold text-ink">
                   <span>{formatCzShortDate(dayItem.date)}</span>
                   {dayItem.checkIn ? (
                     <span
                       className={
                         dayItem.checkIn.status === 'pain'
-                          ? 'text-[#F87171]'
+                          ? 'text-red-600 dark:text-[#F87171]'
                           : dayItem.checkIn.status === 'sensitive'
-                            ? 'text-[#FBBF24]'
-                            : 'text-[#4ADE80]'
+                            ? 'text-amber-600 dark:text-[#FBBF24]'
+                            : 'text-emerald-700 dark:text-[#4ADE80]'
                       }
                     >
                       Ráno:{' '}
@@ -856,11 +938,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       · Spánek {dayItem.checkIn.sleepHours} h
                     </span>
                   ) : (
-                    <span className="text-[#64748B]">Check-in nevyplněn</span>
+                    <span className="text-ink-muted">Check-in nevyplněn</span>
                   )}
                 </div>
                 {dayItem.workouts.length > 0 && (
-                  <div className="text-[#9BA3AF]">
+                  <div className="text-ink-muted">
                     Tréninky:{' '}
                     {dayItem.workouts
                       .map((w) => `${getSportLabel(w.sport)} ${w.durationMin} min (RPE ${w.rpe})`)
@@ -872,20 +954,37 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
         )}
       </section>
+      )}
 
-      {/* Activity History (Edit & Delete) */}
-      <section className="rounded-3xl bg-[#171B1F] border border-white/[0.07] p-4 sm:p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#E6E9ED]">
-          Historie aktivit ({workoutsInPeriod.length})
-        </h2>
+      {/* Activity History (Color-coded by sport + Edit & Delete) */}
+      <section className="rounded-3xl bg-surface/95 backdrop-blur-md border border-line-strong shadow-sm dark:shadow-none p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <History className="w-4 h-4" />
+            </div>
+            <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-ink truncate">
+              Historie aktivit
+            </h2>
+          </div>
+          <span className="font-mono-tabular text-xs font-semibold text-ink-muted shrink-0">
+            {workoutsInPeriod.length}{' '}
+            {workoutsInPeriod.length === 1
+              ? 'záznam'
+              : workoutsInPeriod.length >= 2 && workoutsInPeriod.length <= 4
+                ? 'záznamy'
+                : 'záznamů'}
+          </span>
+        </div>
 
         {workoutsInPeriod.length === 0 ? (
-          <p className="text-xs text-[#9BA3AF]">V tomto období nejsou žádné záznamy.</p>
+          <p className="text-xs text-ink-muted">V tomto období nejsou žádné záznamy.</p>
         ) : (
-          <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.05]">
+          <div className="divide-y divide-line rounded-2xl bg-inset border border-line overflow-hidden">
             {workoutsInPeriod.map((w) => {
               const thumb = SPORT_THUMBNAILS[w.sport];
               const thumbFailed = Boolean(failedThumbSports[w.sport]);
+              const spTheme = SPORT_VISUAL_THEMES[w.sport];
               return (
               <div
                 key={w.id}
@@ -893,7 +992,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border bg-[#171B1F] flex items-center justify-center ${thumb.borderClass}`}
+                    className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 bg-surface flex items-center justify-center ${thumb.borderClass}`}
                   >
                     {!thumbFailed ? (
                       <img
@@ -909,16 +1008,22 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                     ) : (
                       thumb.icon
                     )}
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 bottom-0 h-[3px] ${spTheme.barBgClass}`}
+                    />
                   </div>
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#E6E9ED]">
-                      <span>{getSportLabel(w.sport)}</span>
-                      <span className="text-xs font-normal font-mono-tabular text-[#9BA3AF]">
+                    <div className="flex items-center gap-2 text-sm font-bold">
+                      <span className={spTheme.textAccentClass}>{getSportLabel(w.sport)}</span>
+                      <span className="text-xs font-normal font-mono-tabular text-ink-muted">
                         · {formatCzShortDate(w.date)}
                       </span>
                     </div>
-                    <div className="text-xs text-[#9BA3AF]">
-                      {w.durationMin} min · RPE {w.rpe} · {w.au} AU · {getFeelingLabel(w.feeling)}
+                    <div className="text-xs text-ink-muted">
+                      {w.durationMin} min · RPE {w.rpe} ·{' '}
+                      <span className={`font-semibold ${spTheme.textAccentClass}`}>{w.au} AU</span> ·{' '}
+                      {getFeelingLabel(w.feeling)}
                       {w.climbingDetails?.gripType && w.climbingDetails.gripType !== 'mixed'
                         ? ` · ${getClimbingGripLabel(w.climbingDetails.gripType)}`
                         : ''}
@@ -936,7 +1041,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                     type="button"
                     onClick={() => onEditWorkout(w)}
                     aria-label="Upravit aktivitu"
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#1E252D] px-3 text-xs font-medium text-[#E6E9ED] hover:bg-[#28313B]"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-elevated px-3 text-xs font-medium text-ink hover:bg-elevated-hover transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Upravit
@@ -957,7 +1062,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="min-h-[40px] rounded-xl bg-[#222830] px-2.5 text-xs text-[#CBD5E1]"
+                        className="min-h-[40px] rounded-xl bg-elevated px-2.5 text-xs text-ink-secondary"
                       >
                         Zrušit
                       </button>
@@ -967,7 +1072,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteId(w.id)}
                       aria-label="Smazat aktivitu"
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#1E252D] text-[#F87171] hover:bg-[#2A1B1C]"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-elevated text-red-600 dark:text-[#F87171] hover:bg-red-500/15 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

@@ -154,6 +154,10 @@ export type AiProviderId =
   | 'copilot'
   | 'custom';
 
+export type ThemeMode = 'dark' | 'light';
+export type BackgroundStyle = 'clean' | 'ambient';
+export type RestTimerSound = 'stopwatch' | 'gong' | 'signal' | 'chime';
+
 export interface AppSettings {
   bodyWeightKg: number;
   defaultRestSec: number;
@@ -162,6 +166,8 @@ export interface AppSettings {
   defaultSportDurations: Record<SportType, number>;
   defaultSportRpe: Record<SportType, number>;
   soundEnabled: boolean;
+  timerSound?: RestTimerSound;
+  timerVibrateEnabled?: boolean;
   hapticsEnabled: boolean;
   preferredVariants: Record<MovementPattern, string>;
   customExerciseCoefficients: Record<string, Partial<Record<MuscleGroupId, number>>>;
@@ -170,6 +176,22 @@ export interface AppSettings {
   aiConfigured?: boolean;
   customAiName?: string;
   customAiUrl?: string;
+  // Appearance & dynamic sport-reactive atmosphere
+  themeMode?: ThemeMode;
+  backgroundStyle?: BackgroundStyle;
+  // User-customizable UI modules & ergonomics
+  enabledSports?: SportType[];
+  showSupplements?: boolean;
+  regularSupplements?: SupplementKey[];
+  autoCheckRegularSupplements?: boolean;
+  onboardingCompleted?: boolean;
+  showMorningCheckIn?: boolean;
+  showStretchingTips?: boolean;
+  showOverviewWeeklyChart?: boolean;
+  simplifiedWorkoutEntry?: boolean;
+  singleRowSetEntry?: boolean;
+  showHandDetail?: boolean;
+  showExternalAiExports?: boolean;
 }
 
 export interface AppDataState {

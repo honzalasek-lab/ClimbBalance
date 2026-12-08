@@ -25,6 +25,7 @@ interface AnatomyMapProps {
   onSelectMuscle: (id: MuscleGroupId) => void;
   onSelectJoint: (id: JointTendonId) => void;
   showAllToggle?: boolean;
+  showHandDetail?: boolean;
   compact?: boolean;
   periodDays?: number;
 }
@@ -178,6 +179,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
   onSelectMuscle,
   onSelectJoint,
   showAllToggle = false,
+  showHandDetail = true,
   compact = false,
   periodDays = 7,
 }) => {
@@ -363,7 +365,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
       {/* Mode switcher */}
       {onModeChange && (
         <div
-          className="mb-3 grid gap-1 rounded-2xl bg-[#111518] p-1 border border-white/[0.06]"
+          className="mb-3 grid gap-1 rounded-2xl bg-inset p-1 border border-line"
           style={{
             gridTemplateColumns: showAllToggle
               ? 'repeat(4, minmax(0, 1fr))'
@@ -375,8 +377,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             onClick={() => onModeChange('volume_7d')}
             className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap truncate ${
               mode === 'volume_7d'
-                ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                ? 'bg-accent text-accent-fg font-semibold'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Objem {periodShortLabel}
@@ -386,8 +388,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             onClick={() => onModeChange('fatigue_48h')}
             className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap truncate ${
               mode === 'fatigue_48h'
-                ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                ? 'bg-accent text-accent-fg font-semibold'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Únava 48 h
@@ -397,8 +399,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             onClick={() => onModeChange('joints')}
             className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap truncate ${
               mode === 'joints'
-                ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                ? 'bg-accent text-accent-fg font-semibold'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Klouby & šlachy
@@ -409,8 +411,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
               onClick={() => onModeChange('all')}
               className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap truncate ${
                 mode === 'all'
-                  ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                  : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                  ? 'bg-accent text-accent-fg font-semibold'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               Vše
@@ -689,7 +691,8 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
         </div>
 
         {/* Zoomed Anatomical Hand & Pulleys Panel for Climbing Finger Load */}
-        <div className="rounded-2xl bg-[#0E1113]/90 border border-white/[0.06] p-3 flex flex-col sm:flex-row items-center gap-3.5">
+        {showHandDetail && showJoints && (
+          <div className="rounded-2xl bg-[#0E1113]/90 border border-white/[0.06] p-3 flex flex-col sm:flex-row items-center gap-3.5">
           <div className="relative w-32 h-32 sm:w-36 sm:h-36 shrink-0 overflow-hidden rounded-xl bg-[#111514] border border-white/[0.07]">
             {!handImgError && (
               <img
@@ -867,6 +870,7 @@ export const AnatomyMap: React.FC<AnatomyMapProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* 4-tier Legend */}
         <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#9BA3AF]">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { SYMPTOM_AREA_LABELS } from '../data/physiology';
+import { SPORT_VISUAL_THEMES } from '../data/sportThemes';
 import { JointTendonStats, MuscleStats, SportType } from '../types/training';
 import { formatCzShortDate, formatRelativeHours, getSportLabel } from '../utils/calculations';
 
@@ -25,17 +26,17 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] p-5 pb-8 text-[#E6E9ED] shadow-2xl"
+        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border border-line-strong p-5 pb-8 text-ink shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line-strong sm:hidden" />
 
         {muscle && (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-[#9BA3AF]">{muscle.latinName}</p>
-                <h3 className="text-xl font-bold tracking-tight text-[#E6E9ED]">
+                <p className="text-xs text-ink-muted">{muscle.latinName}</p>
+                <h3 className="text-xl font-bold tracking-tight text-ink">
                   {muscle.name}
                 </h3>
               </div>
@@ -43,7 +44,7 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Zavřít detail"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED] hover:bg-[#2B323C] transition-colors"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-elevated text-ink hover:bg-elevated-hover transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -58,52 +59,52 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
               const pIndirect = muscle.indirectSetsPeriod ?? muscle.indirectSets7d;
               return (
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                    <div className="text-[11px] text-[#9BA3AF]">Vážený objem ({pTag})</div>
-                    <div className="mt-1 text-xl font-bold font-mono-tabular text-[#E6E9ED]">
+                  <div className="rounded-2xl bg-inset border border-line p-3">
+                    <div className="text-[11px] text-ink-muted">Vážený objem ({pTag})</div>
+                    <div className="mt-1 text-xl font-bold font-mono-tabular text-ink">
                       {pVolume}
                     </div>
-                    <div className="text-[11px] text-[#9BA3AF]">ekv. sérií</div>
+                    <div className="text-[11px] text-ink-muted">ekv. sérií</div>
                   </div>
-                  <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                    <div className="text-[11px] text-[#9BA3AF]">Přímé / Nepřímé ({pTag})</div>
-                    <div className="mt-1 text-xl font-bold font-mono-tabular text-[#E6E9ED]">
+                  <div className="rounded-2xl bg-inset border border-line p-3">
+                    <div className="text-[11px] text-ink-muted">Přímé / Nepřímé ({pTag})</div>
+                    <div className="mt-1 text-xl font-bold font-mono-tabular text-ink">
                       {pDirect} / {pIndirect}
                     </div>
-                    <div className="text-[11px] text-[#9BA3AF]">sérií</div>
+                    <div className="text-[11px] text-ink-muted">sérií</div>
                   </div>
-              <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                <div className="text-[11px] text-[#9BA3AF]">Zátěž za 48 h</div>
-                <div className="mt-1 text-xl font-bold font-mono-tabular text-[#E6E9ED]">
-                  {muscle.weightedVolume48h}
-                </div>
-                <div className="text-[11px] text-[#9BA3AF]">
-                  {muscle.directSets48h}př · {muscle.indirectSets48h}nepř
-                </div>
-              </div>
+                  <div className="rounded-2xl bg-inset border border-line p-3">
+                    <div className="text-[11px] text-ink-muted">Zátěž za 48 h</div>
+                    <div className="mt-1 text-xl font-bold font-mono-tabular text-ink">
+                      {muscle.weightedVolume48h}
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      {muscle.directSets48h}př · {muscle.indirectSets48h}nepř
+                    </div>
+                  </div>
                 </div>
               );
             })()}
 
             {/* Last loaded + Orientation recovery */}
-            <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-4 space-y-2">
+            <div className="rounded-2xl bg-inset border border-line p-4 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#9BA3AF]">Poslední zatížení</span>
-                <span className="font-mono-tabular font-medium text-[#E6E9ED]">
+                <span className="text-ink-muted">Poslední zatížení</span>
+                <span className="font-mono-tabular font-medium text-ink">
                   {formatRelativeHours(muscle.hoursSinceLastLoad)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs gap-2">
-                <span className="text-[#9BA3AF]">Orientační stav obnovy</span>
+                <span className="text-ink-muted">Orientační stav obnovy</span>
                 <span
-                  className={`font-medium text-right ${
+                  className={`font-semibold text-right ${
                     muscle.fatigue48hZone === 'high'
-                      ? 'text-[#F87171]'
+                      ? 'text-red-600 dark:text-[#F87171]'
                       : muscle.fatigue48hZone === 'moderate'
-                        ? 'text-[#EF9D3E]'
+                        ? 'text-orange-600 dark:text-[#EF9D3E]'
                         : muscle.fatigue48hZone === 'light'
-                          ? 'text-[#E0BE5E]'
-                          : 'text-[#5D8466]'
+                          ? 'text-amber-700 dark:text-[#E0BE5E]'
+                          : 'text-emerald-700 dark:text-[#5D8466]'
                   }`}
                 >
                   {muscle.orientationRecoveryLabel}
@@ -113,26 +114,29 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
 
             {/* Sport Breakdown */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-[#E6E9ED]">
+              <h4 className="text-sm font-semibold text-ink">
                 Zátěž z jednotlivých sportů (
                 {muscle.periodDays === 365 ? '1 rok' : `${muscle.periodDays || 7} dní`})
               </h4>
-              <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3.5 space-y-2">
+              <div className="rounded-2xl bg-inset border border-line p-3.5 space-y-2">
                 {(['climbing', 'badminton', 'home', 'cycling'] as SportType[]).map((sp) => {
                   const breakdown = muscle.sportBreakdownPeriod ?? muscle.sportBreakdown7d;
                   const totalVol = muscle.weightedVolumePeriod ?? muscle.weightedVolume7d;
                   const val = breakdown[sp] || 0;
                   const maxVal = Math.max(1, totalVol);
                   const pct = Math.min(100, Math.round((val / maxVal) * 100));
+                  const spTheme = SPORT_VISUAL_THEMES[sp];
                   return (
                     <div key={sp} className="space-y-1">
                       <div className="flex justify-between text-xs">
-                        <span className="text-[#CBD5E1]">{getSportLabel(sp)}</span>
-                        <span className="font-mono-tabular text-[#E6E9ED]">{val} v.s.</span>
+                        <span className={`font-semibold ${spTheme.textAccentClass}`}>
+                          {getSportLabel(sp)}
+                        </span>
+                        <span className="font-mono-tabular font-medium text-ink">{val} v.s.</span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-surface overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#A8C7FA]"
+                          className={`h-full rounded-full ${spTheme.barBgClass}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -144,11 +148,11 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
 
             {/* Subjective complaints */}
             <div className="space-y-1.5">
-              <h4 className="text-sm font-semibold text-[#E6E9ED]">
+              <h4 className="text-sm font-semibold text-ink">
                 Subjektivní obtíže v okolí partie
               </h4>
               {muscle.relatedSymptoms.length > 0 ? (
-                <div className="rounded-2xl bg-[#2A1B1C] border border-[#EF4444]/30 p-3 text-xs text-[#FECACA]">
+                <div className="rounded-2xl bg-red-50 border border-red-400/50 text-red-800 dark:bg-[#2A1B1C] dark:border-[#EF4444]/30 dark:text-[#FECACA] p-3 text-xs">
                   {muscle.relatedSymptoms.map((s, idx) => (
                     <div key={idx}>
                       {SYMPTOM_AREA_LABELS[s.area]}:{' '}
@@ -159,39 +163,39 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#9BA3AF]">
+                <p className="text-xs text-ink-muted">
                   Žádné aktivní obtíže v posledním check-inu (48 h) pro související oblasti.
                 </p>
               )}
             </div>
 
             {/* Recommendation */}
-            <div className="rounded-2xl bg-[#1A2433] border border-[#A8C7FA]/25 p-3.5">
-              <div className="text-xs font-semibold text-[#A8C7FA] mb-1">
+            <div className="rounded-2xl bg-accent-soft border border-accent/35 p-3.5">
+              <div className="text-xs font-semibold text-accent mb-1">
                 Praktické doporučení
               </div>
-              <p className="text-sm text-[#E6E9ED] leading-relaxed">{muscle.recommendation}</p>
+              <p className="text-sm text-ink leading-relaxed">{muscle.recommendation}</p>
             </div>
 
             {/* History */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-[#E6E9ED]">Historie partie</h4>
+              <h4 className="text-sm font-semibold text-ink">Historie partie</h4>
               {muscle.historyEvents.length === 0 ? (
-                <p className="text-xs text-[#9BA3AF]">Zatím žádné tréninky s touto partií.</p>
+                <p className="text-xs text-ink-muted">Zatím žádné tréninky s touto partií.</p>
               ) : (
-                <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.06]">
+                <div className="divide-y divide-line rounded-2xl bg-inset border border-line">
                   {muscle.historyEvents.slice(0, 6).map((ev) => (
                     <div
                       key={ev.workoutId}
                       className="flex items-center justify-between px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <span className="font-medium text-[#E6E9ED]">
+                        <span className={`font-semibold ${SPORT_VISUAL_THEMES[ev.sport].textAccentClass}`}>
                           {getSportLabel(ev.sport)}
                         </span>
-                        <span className="text-[#9BA3AF]"> · {formatCzShortDate(ev.date)}</span>
+                        <span className="text-ink-muted"> · {formatCzShortDate(ev.date)}</span>
                       </div>
-                      <div className="font-mono-tabular text-[#CBD5E1]">
+                      <div className="font-mono-tabular text-ink-secondary">
                         {ev.weightedSets} v.s. · RPE {ev.rpe}
                       </div>
                     </div>
@@ -206,8 +210,8 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-[#9BA3AF]">{joint.subLabel}</p>
-                <h3 className="text-xl font-bold tracking-tight text-[#E6E9ED]">
+                <p className="text-xs text-ink-muted">{joint.subLabel}</p>
+                <h3 className="text-xl font-bold tracking-tight text-ink">
                   {joint.name}
                 </h3>
               </div>
@@ -215,24 +219,24 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Zavřít detail"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED] hover:bg-[#2B323C] transition-colors"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-elevated text-ink hover:bg-elevated-hover transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                <div className="text-[11px] text-[#9BA3AF]">Ranní stav</div>
+              <div className="rounded-2xl bg-inset border border-line p-3">
+                <div className="text-[11px] text-ink-muted">Ranní stav</div>
                 <div
                   className={`mt-1 text-base font-bold ${
                     joint.checkInStatus === 'pain'
-                      ? 'text-[#F87171]'
+                      ? 'text-red-600 dark:text-[#F87171]'
                       : joint.checkInStatus === 'sensitive'
-                        ? 'text-[#FBBF24]'
+                        ? 'text-amber-600 dark:text-[#FBBF24]'
                         : joint.checkInStatus === 'ok'
-                          ? 'text-[#4ADE80]'
-                          : 'text-[#9BA3AF]'
+                          ? 'text-emerald-700 dark:text-[#4ADE80]'
+                          : 'text-ink-muted'
                   }`}
                 >
                   {joint.checkInStatus === 'ok'
@@ -244,22 +248,22 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                         : 'Nevyplněno'}
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                <div className="text-[11px] text-[#9BA3AF]">Zátěž šlach (48 h)</div>
+              <div className="rounded-2xl bg-inset border border-line p-3">
+                <div className="text-[11px] text-ink-muted">Zátěž šlach (48 h)</div>
                 <div
                   className={`mt-1 text-xl font-bold font-mono-tabular ${
                     joint.loadZone48h === 'high'
-                      ? 'text-[#EB5C52]'
+                      ? 'text-red-600 dark:text-[#EB5C52]'
                       : joint.loadZone48h === 'moderate'
-                        ? 'text-[#EF9D3E]'
+                        ? 'text-orange-600 dark:text-[#EF9D3E]'
                         : joint.loadZone48h === 'light'
-                          ? 'text-[#E0BE5E]'
-                          : 'text-[#4ADE80]'
+                          ? 'text-amber-700 dark:text-[#E0BE5E]'
+                          : 'text-emerald-700 dark:text-[#4ADE80]'
                   }`}
                 >
                   {joint.recentLoad48h}/100
                 </div>
-                <div className="text-[11px] text-[#9BA3AF]">
+                <div className="text-[11px] text-ink-muted">
                   {joint.loadZone48h === 'high'
                     ? 'Přetížení (48–72 h)'
                     : joint.loadZone48h === 'moderate'
@@ -269,29 +273,29 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                         : 'Klidový stav'}
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#111518] border border-white/[0.06] p-3">
-                <div className="text-[11px] text-[#9BA3AF]">Hlášení v řadě</div>
-                <div className="mt-1 text-xl font-bold font-mono-tabular text-[#E6E9ED]">
+              <div className="rounded-2xl bg-inset border border-line p-3">
+                <div className="text-[11px] text-ink-muted">Hlášení v řadě</div>
+                <div className="mt-1 text-xl font-bold font-mono-tabular text-ink">
                   {joint.consecutiveDaysReported} d
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#1A2433] border border-[#A8C7FA]/25 p-3.5">
-              <div className="text-xs font-semibold text-[#A8C7FA] mb-1">
+            <div className="rounded-2xl bg-accent-soft border border-accent/35 p-3.5">
+              <div className="text-xs font-semibold text-accent mb-1">
                 Doporučení pro šlachy a kloub
               </div>
-              <p className="text-sm text-[#E6E9ED] leading-relaxed">{joint.recommendation}</p>
+              <p className="text-sm text-ink leading-relaxed">{joint.recommendation}</p>
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-[#E6E9ED]">
+              <h4 className="text-sm font-semibold text-ink">
                 Časová osa zátěže a obtíží
               </h4>
               {joint.historyEvents.length === 0 ? (
-                <p className="text-xs text-[#9BA3AF]">Zatím bez záznamů pro tuto strukturu.</p>
+                <p className="text-xs text-ink-muted">Zatím bez záznamů pro tuto strukturu.</p>
               ) : (
-                <div className="divide-y divide-white/[0.06] rounded-2xl bg-[#111518] border border-white/[0.06]">
+                <div className="divide-y divide-line rounded-2xl bg-inset border border-line">
                   {joint.historyEvents.map((ev, i) => (
                     <div
                       key={i}
@@ -301,14 +305,14 @@ export const MuscleDetailSheet: React.FC<MuscleDetailSheetProps> = ({
                         className={
                           ev.type === 'checkin'
                             ? ev.severity === 'pain'
-                              ? 'text-[#F87171] font-medium'
-                              : 'text-[#FBBF24] font-medium'
-                            : 'text-[#E6E9ED]'
+                              ? 'text-red-600 dark:text-[#F87171] font-medium'
+                              : 'text-amber-600 dark:text-[#FBBF24] font-medium'
+                            : 'text-ink'
                         }
                       >
                         {ev.label}
                       </span>
-                      <span className="font-mono-tabular text-[#9BA3AF]">
+                      <span className="font-mono-tabular text-ink-muted">
                         {formatCzShortDate(ev.date)}
                       </span>
                     </div>

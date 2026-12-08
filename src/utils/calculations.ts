@@ -197,6 +197,8 @@ export function computeWorkoutContribution(
 
   if (workout.sport === 'home') {
     const exercises = workout.homeExercises || [];
+    const bwKg = Math.max(50, settings.bodyWeightKg || 76);
+
     for (const ex of exercises) {
       const completedSets = ex.sets.filter((s) => s.completed);
       if (completedSets.length === 0) continue;
@@ -204,10 +206,20 @@ export function computeWorkoutContribution(
       const coeffs = getEffectiveExerciseCoefficients(ex.exerciseId, settings);
       const exDef = EXERCISE_LIBRARY.find((e) => e.id === ex.exerciseId);
 
-      // RIR proximity context: RIR 0-3 counts 1.0, higher effort or added load subtly affects tendon stress
+      // Proximity to failure (Robinson et al., 2024): RIR 0-1 yields slightly higher stimulus & mechanical strain
       const avgRir =
         completedSets.reduce((acc, s) => acc + s.rir, 0) / completedSets.length;
-      const intensityMultiplier = avgRir <= 1 ? 1.15 : 1.0;
+      const rirMuscleFactor =
+        avgRir <= 0.5 ? 1.06 : avgRir <= 1.4 ? 1.0 : avgRir <= 2.4 ? 0.93 : 0.85;
+      const rirTendonMultiplier = avgRir <= 1 ? 1.12 : avgRir <= 2 ? 1.0 : 0.9;
+
+      // External added load relative to body weight increases mechanical tension on tendons & slightly on muscles
+      const avgAddedKg =
+        completedSets.reduce((acc, s) => acc + Math.max(0, s.addedWeightKg || 0), 0) /
+        completedSets.length;
+      const addedMuscleFactor = 1 + Math.min(0.18, (avgAddedKg / bwKg) * 0.45);
+      const addedTendonFactor = 1 + Math.min(0.35, (avgAddedKg / bwKg) * 0.85);
+
       const supportFactor =
         ex.supportLevel === 'assisted'
           ? 0.78
@@ -217,7 +229,12 @@ export function computeWorkoutContribution(
 
       for (const [mKey, coeff] of Object.entries(coeffs)) {
         if (typeof coeff === 'number') {
-          addMuscle(mKey as MuscleGroupId, coeff, completedSets.length, supportFactor);
+          addMuscle(
+            mKey as MuscleGroupId,
+            coeff,
+            completedSets.length,
+            supportFactor * rirMuscleFactor * addedMuscleFactor
+          );
         }
       }
 
@@ -226,7 +243,12 @@ export function computeWorkoutContribution(
           if (typeof tVal === 'number') {
             addTendon(
               tKey as JointTendonId,
-              tVal * completedSets.length * 4 * intensityMultiplier * supportFactor
+              tVal *
+                completedSets.length *
+                9.5 *
+                rirTendonMultiplier *
+                addedTendonFactor *
+                supportFactor
             );
           }
         }
@@ -241,97 +263,193 @@ export function computeWorkoutContribution(
   const tendonMap = { ...baseProfile.tendonStress };
 
   const hours = Math.max(0.15, workout.durationMin / 60);
-  // Intermittent sports (climbing, badminton) include rest pauses in longer gym/hall sessions
+  // Intermittent sports include rest/belay/between-set pauses in longer sessions
   const effectiveHours =
-    hours > 1.5 && (workout.sport === 'climbing' || workout.sport === 'badminton')
-      ? 1.5 + (hours - 1.5) * 0.6
-      : hours;
+    workout.sport === 'climbing'
+      ? hours > 1.5
+        ? 1.5 + (hours - 1.5) * 0.55
+        : hours
+      : workout.sport === 'badminton'
+        ? hours > 1.5
+          ? 1.5 + (hours - 1.5) * 0.6
+          : hours
+        : hours;
+
   const rpeFactor = 0.45 + (workout.rpe / 10) * 0.85; // RPE 5 -> 0.875, RPE 7 -> 1.045, RPE 10 -> 1.30
   let totalEquivalentSets = effectiveHours * baseProfile.baseSetsPer60Min * rpeFactor;
+  let tendonVolumeFactor = 1.0;
 
   if (workout.sport === 'climbing' && workout.climbingDetails) {
     const cd = workout.climbingDetails;
     if (cd.wallAngle === 'overhang') {
       coeffs.lats = Math.min(1, (coeffs.lats || 0.9) * 1.15);
       coeffs.core = Math.min(1, (coeffs.core || 0.6) * 1.25);
-      coeffs.quads = (coeffs.quads || 0.3) * 0.7;
+      coeffs.hamstrings = Math.min(1, (coeffs.hamstrings || 0.35) * 1.35);
+      coeffs.quads = (coeffs.quads || 0.35) * 0.7;
       tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.15;
       tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.1;
+      tendonMap.knees = (tendonMap.knees || 0.25) * 1.2;
     } else if (cd.wallAngle === 'slab') {
-      coeffs.quads = Math.min(1, (coeffs.quads || 0.3) * 1.5);
-      coeffs.calves = Math.min(1, (coeffs.calves || 0.3) * 1.6);
+      coeffs.quads = Math.min(1, (coeffs.quads || 0.35) * 1.45);
+      coeffs.calves = Math.min(1, (coeffs.calves || 0.35) * 1.55);
+      coeffs.glutes = Math.min(1, (coeffs.glutes || 0.35) * 1.25);
       coeffs.lats = (coeffs.lats || 0.9) * 0.65;
+      coeffs.forearms = (coeffs.forearms || 1.0) * 0.82;
     }
 
     if (cd.style === 'boulder' || cd.intensity === 'power') {
-      totalEquivalentSets *= 1.12;
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.22;
+      totalEquivalentSets *= 1.15;
+      tendonVolumeFactor *= 1.12;
+      coeffs.triceps = Math.min(1, (coeffs.triceps || 0.2) * 1.5);
+      coeffs.chest = Math.min(1, (coeffs.chest || 0.15) * 1.6);
+      coeffs.hamstrings = Math.min(1, (coeffs.hamstrings || 0.35) * 1.2);
+      tendonMap.fingers = (tendonMap.fingers || 0.95) * 1.22;
       tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.15;
+      tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.15;
+      tendonMap.knees = (tendonMap.knees || 0.25) * 1.35;
+    } else if (cd.style === 'lead' || cd.style === 'toprope') {
+      // Rope climbing has slightly lower peak impulse per move than limit bouldering
+      tendonMap.fingers = (tendonMap.fingers || 0.95) * 0.92;
     } else if (cd.style === 'hangboard') {
-      totalEquivalentSets *= 0.8;
+      totalEquivalentSets *= 0.75;
       coeffs.quads = 0;
       coeffs.calves = 0;
-      tendonMap.fingers = 1.35;
+      coeffs.hamstrings = 0;
+      coeffs.glutes = 0;
+      coeffs.chest = 0;
+      coeffs.triceps = 0;
+      tendonMap.fingers = 1.45;
+      tendonMap.elbows = 0.7;
+      tendonMap.knees = 0;
     }
 
     if (cd.gripType === 'crimps') {
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 1.25;
-      tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.1;
+      totalEquivalentSets *= 1.06;
+      tendonMap.fingers = (tendonMap.fingers || 0.95) * 1.28;
+      tendonMap.elbows = (tendonMap.elbows || 0.65) * 1.12;
       coeffs.forearms = Math.min(1, (coeffs.forearms || 1.0) * 1.1);
     } else if (cd.gripType === 'slopers') {
-      tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.35;
-      tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.15;
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.9;
+      tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.45;
+      tendonMap.shoulders = (tendonMap.shoulders || 0.55) * 1.2;
+      coeffs.chest = Math.min(1, (coeffs.chest || 0.15) * 1.35);
+      tendonMap.fingers = (tendonMap.fingers || 0.95) * 0.82;
     } else if (cd.gripType === 'jugs') {
-      tendonMap.fingers = (tendonMap.fingers || 1.0) * 0.72;
+      tendonMap.fingers = (tendonMap.fingers || 0.95) * 0.68;
       tendonMap.elbows = (tendonMap.elbows || 0.65) * 0.85;
+      coeffs.lats = Math.min(1, (coeffs.lats || 0.9) * 1.05);
     }
-  } else if (workout.sport === 'badminton' && workout.badmintonDetails) {
+  } else if (workout.sport === 'badminton') {
+    // High eccentric deceleration & split-step plyometric impact (Kuntze et al., 2010)
+    tendonVolumeFactor = 1.65;
     const bd = workout.badmintonDetails;
-    const setsBoost = bd.setsCount ? Math.min(1.25, Math.max(0.8, bd.setsCount / 3)) : 1;
-    totalEquivalentSets *= setsBoost;
+    if (bd) {
+      // Standard session is 6 sets (1.0x); smoothly scales across 4–8+ sets
+      const setsBoost = bd.setsCount
+        ? Math.min(1.25, Math.max(0.8, 1 + (bd.setsCount - 6) * 0.07))
+        : 1;
+      totalEquivalentSets *= setsBoost;
+      tendonVolumeFactor *= setsBoost;
 
-    if (bd.matchType === 'singles') {
-      coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.15);
-      coeffs.calves = Math.min(1, (coeffs.calves || 0.85) * 1.15);
-      coeffs.glutes = Math.min(1, (coeffs.glutes || 0.75) * 1.15);
-      tendonMap.achilles = (tendonMap.achilles || 0.9) * 1.2;
-      tendonMap.knees = (tendonMap.knees || 0.75) * 1.15;
-    } else if (bd.matchType === 'doubles') {
-      coeffs.quads = (coeffs.quads || 1.0) * 0.85;
-      coeffs.forearms = Math.min(1, (coeffs.forearms || 0.55) * 1.15);
-      tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.15;
+      if (bd.matchType === 'singles') {
+        totalEquivalentSets *= 1.12;
+        tendonMap.achilles = (tendonMap.achilles || 0.95) * 1.18;
+        tendonMap.knees = (tendonMap.knees || 0.85) * 1.15;
+      } else if (bd.matchType === 'doubles') {
+        totalEquivalentSets *= 0.86;
+        coeffs.quads = (coeffs.quads || 1.0) * 0.88;
+        coeffs.forearms = Math.min(1, (coeffs.forearms || 0.5) * 1.18);
+        tendonMap.achilles = (tendonMap.achilles || 0.95) * 0.82;
+        tendonMap.knees = (tendonMap.knees || 0.85) * 0.82;
+        tendonMap.wrists = (tendonMap.wrists || 0.45) * 1.22;
+      } else if (bd.matchType === 'drills') {
+        totalEquivalentSets *= 1.05;
+        tendonMap.achilles = (tendonMap.achilles || 0.95) * 1.1;
+        tendonMap.knees = (tendonMap.knees || 0.85) * 1.08;
+        tendonMap.shoulders = (tendonMap.shoulders || 0.6) * 1.12;
+      }
     }
-  } else if (workout.sport === 'cycling' && workout.cyclingDetails) {
+  } else if (workout.sport === 'cycling') {
+    // Concentric, non-impact pedaling has lower tendon impact per hour than plyometric court sports
+    tendonVolumeFactor = 0.88;
     const cy = workout.cyclingDetails;
-    const distanceFactor =
-      cy.distanceKm > 0 ? Math.min(1.35, Math.max(0.75, cy.distanceKm / (hours * 24))) : 1;
-    totalEquivalentSets *= distanceFactor;
+    if (cy) {
+      const distanceFactor =
+        cy.distanceKm > 0 ? Math.min(1.35, Math.max(0.75, cy.distanceKm / (hours * 24))) : 1;
+      totalEquivalentSets *= distanceFactor;
+      tendonVolumeFactor *= distanceFactor;
 
-    if (cy.terrain === 'hills') {
-      coeffs.glutes = Math.min(1, (coeffs.glutes || 0.65) * 1.3);
-      coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.15);
-      coeffs.calves = Math.min(1, (coeffs.calves || 0.45) * 1.2);
-      tendonMap.knees = (tendonMap.knees || 0.45) * 1.3;
-    }
-    if (cy.intensity === 'intervals') {
-      totalEquivalentSets *= 1.15;
+      if (cy.terrain === 'hills') {
+        coeffs.glutes = Math.min(1, (coeffs.glutes || 0.7) * 1.3);
+        coeffs.quads = Math.min(1, (coeffs.quads || 1.0) * 1.12);
+        coeffs.calves = Math.min(1, (coeffs.calves || 0.5) * 1.2);
+        coeffs.hamstrings = Math.min(1, (coeffs.hamstrings || 0.5) * 1.15);
+        coeffs.lower_back = Math.min(1, (coeffs.lower_back || 0.3) * 1.2);
+        tendonMap.knees = (tendonMap.knees || 0.55) * 1.35;
+        tendonMap.achilles = (tendonMap.achilles || 0.25) * 1.15;
+      }
+      if (cy.intensity === 'intervals') {
+        totalEquivalentSets *= 1.18;
+        tendonVolumeFactor *= 1.15;
+      } else if (cy.intensity === 'tempo') {
+        totalEquivalentSets *= 1.08;
+        tendonVolumeFactor *= 1.06;
+      }
+      if (hours >= 2) {
+        tendonMap.wrists = (tendonMap.wrists || 0.18) * 1.35;
+      }
     }
   }
 
   for (const [mKey, coeff] of Object.entries(coeffs)) {
     if (typeof coeff === 'number' && coeff > 0) {
-      addMuscle(mKey as MuscleGroupId, coeff, Math.max(1, Math.round(totalEquivalentSets)));
+      // Keep exact continuous equivalent sets for accurate weighted volume & subtle RPE/set differences
+      addMuscle(mKey as MuscleGroupId, coeff, Math.max(0.5, totalEquivalentSets));
     }
   }
 
   for (const [tKey, tVal] of Object.entries(tendonMap)) {
     if (typeof tVal === 'number' && tVal > 0) {
-      addTendon(tKey as JointTendonId, tVal * effectiveHours * rpeFactor * 20);
+      addTendon(
+        tKey as JointTendonId,
+        tVal * effectiveHours * rpeFactor * tendonVolumeFactor * 23
+      );
     }
   }
 
   return { muscles, tendons };
+}
+
+/**
+ * Physiological residual muscle fatigue decay (0–60 h).
+ * Concentric cycling recovers faster than eccentric deceleration (badminton) or heavy resistance training
+ * (Peake et al., 2017; Bartolomei et al., 2017; Lepers et al., 2000).
+ */
+export function computeMuscleRecencyWeight(hoursAgo: number, sport: SportType): number {
+  if (hoursAgo <= 6) return 1.0;
+  if (hoursAgo > 60) return 0;
+  const halfLifeHours =
+    sport === 'cycling' ? 18 : sport === 'climbing' ? 24 : 28;
+  return Math.pow(0.5, (hoursAgo - 6) / halfLifeHours);
+}
+
+/**
+ * Physiological tendon collagen turnover decay (0–72 h).
+ * Net collagen degradation dominates 0–18 h, transitioning smoothly to net synthesis 24–36 h
+ * and remodelling up to 72 h (Magnusson & Kjaer, 2019; Cook & Purdam, 2009).
+ */
+export function computeTendonRecencyWeight(hoursAgo: number): number {
+  if (hoursAgo <= 12) return 1.0;
+  if (hoursAgo >= 72) return 0;
+  if (hoursAgo <= 24) {
+    // 12h -> 1.00, 24h -> 0.84
+    return 1.0 - ((hoursAgo - 12) / 12) * 0.16;
+  }
+  if (hoursAgo <= 48) {
+    // 24h -> 0.84, 36h -> 0.62, 48h -> 0.40
+    return 0.84 - ((hoursAgo - 24) / 24) * 0.44;
+  }
+  // 48h -> 0.40, 60h -> 0.20, 72h -> 0.00
+  return 0.4 * (1 - (hoursAgo - 48) / 24);
 }
 
 export function getRollingWorkouts(
@@ -405,10 +523,15 @@ export function computeAllMuscleStats(
         sportBreakdown7d[w.sport] += mContrib.weightedSets;
       }
 
+      // Smooth physiological residual muscle fatigue decay across 0–60 h (eccentric vs concentric aware)
+      const hoursAgo = Math.max(0, (nowMs - w.timestamp) / (3600 * 1000));
+      const muscleDecay = computeMuscleRecencyWeight(hoursAgo, w.sport);
+      if (muscleDecay > 0) {
+        weightedVolume48h += mContrib.weightedSets * muscleDecay;
+      }
       if (w.timestamp >= cutoff48h) {
         directSets48h += mContrib.directSets;
         indirectSets48h += mContrib.indirectSets;
-        weightedVolume48h += mContrib.weightedSets;
       }
 
       if (w.timestamp >= cutoffPeriod) {
@@ -424,8 +547,8 @@ export function computeAllMuscleStats(
         timestamp: w.timestamp,
         sport: w.sport,
         weightedSets: Number(mContrib.weightedSets.toFixed(1)),
-        directSets: mContrib.directSets,
-        indirectSets: mContrib.indirectSets,
+        directSets: Math.round(mContrib.directSets),
+        indirectSets: Math.round(mContrib.indirectSets),
         rpe: w.rpe,
       });
     }
@@ -494,14 +617,14 @@ export function computeAllMuscleStats(
       latinName: meta.latinName,
       side: meta.side,
       periodDays,
-      directSets7d,
-      indirectSets7d,
+      directSets7d: Math.round(directSets7d),
+      indirectSets7d: Math.round(indirectSets7d),
       weightedVolume7d: Number(weightedVolume7d.toFixed(1)),
-      directSets48h,
-      indirectSets48h,
+      directSets48h: Math.round(directSets48h),
+      indirectSets48h: Math.round(indirectSets48h),
       weightedVolume48h: Number(weightedVolume48h.toFixed(1)),
-      directSetsPeriod,
-      indirectSetsPeriod,
+      directSetsPeriod: Math.round(directSetsPeriod),
+      indirectSetsPeriod: Math.round(indirectSetsPeriod),
       weightedVolumePeriod: Number(weightedVolumePeriod.toFixed(1)),
       sportBreakdown7d: {
         home: Number(sportBreakdown7d.home.toFixed(1)),
@@ -560,7 +683,6 @@ export function computeAllJointStats(
   nowMs: number = Date.now(),
   periodDays: number = 7
 ): Record<JointTendonId, JointTendonStats> {
-  const cutoff48h = nowMs - 48 * 3600 * 1000;
   const cutoff7d = nowMs - 7 * 24 * 3600 * 1000;
   const cutoffPeriod = nowMs - periodDays * 24 * 3600 * 1000;
   const sortedWorkouts = [...state.workouts].sort((a, b) => b.timestamp - a.timestamp);
@@ -583,8 +705,6 @@ export function computeAllJointStats(
 
   const result = {} as Record<JointTendonId, JointTendonStats>;
 
-  const cutoff24h = nowMs - 24 * 3600 * 1000;
-
   for (const jId of Object.keys(JOINT_TENDON_META) as JointTendonId[]) {
     const meta = JOINT_TENDON_META[jId];
     let load48h = 0;
@@ -597,10 +717,10 @@ export function computeAllJointStats(
       const tLoad = contrib.tendons[jId] || 0;
       if (tLoad <= 0) continue;
 
-      if (w.timestamp >= cutoff48h) {
-        // Collagen degradation/recovery window (Magnusson & Kjaer, 2019):
-        // full acute strain in first 24 h, partial easing (0.78×) in 24–48 h
-        const recencyWeight = w.timestamp >= cutoff24h ? 1.0 : 0.78;
+      // Collagen degradation/synthesis curve across 0–72 h (Magnusson & Kjaer, 2019)
+      const hoursAgo = Math.max(0, (nowMs - w.timestamp) / (3600 * 1000));
+      const recencyWeight = computeTendonRecencyWeight(hoursAgo);
+      if (recencyWeight > 0) {
         load48h += tLoad * recencyWeight;
       }
       if (w.timestamp >= cutoff7d) load7d += tLoad;
@@ -1968,6 +2088,89 @@ export function sanitizeAndMigrateState(raw: unknown): AppDataState {
       typeof rawSettings.customAiUrl === 'string'
         ? rawSettings.customAiUrl.trim().slice(0, 300)
         : DEFAULT_SETTINGS.customAiUrl,
+    enabledSports:
+      Array.isArray(rawSettings.enabledSports) &&
+      rawSettings.enabledSports.some(
+        (s: unknown) => s === 'climbing' || s === 'badminton' || s === 'home' || s === 'cycling'
+      )
+        ? Array.from(
+            new Set(
+              rawSettings.enabledSports.filter(
+                (s: unknown): s is SportType =>
+                  s === 'climbing' || s === 'badminton' || s === 'home' || s === 'cycling'
+              )
+            )
+          )
+        : [...(DEFAULT_SETTINGS.enabledSports ?? ['climbing', 'badminton', 'home', 'cycling'])],
+    showSupplements:
+      typeof rawSettings.showSupplements === 'boolean'
+        ? rawSettings.showSupplements
+        : DEFAULT_SETTINGS.showSupplements,
+    regularSupplements: Array.isArray(rawSettings.regularSupplements)
+      ? Array.from(
+          new Set(
+            rawSettings.regularSupplements.filter(
+              (k: unknown): k is SupplementKey =>
+                k === 'creatine' || k === 'vitaminD3' || k === 'magnesium' || k === 'omega3'
+            )
+          )
+        )
+      : [...(DEFAULT_SETTINGS.regularSupplements ?? ['creatine', 'vitaminD3', 'magnesium', 'omega3'])],
+    autoCheckRegularSupplements:
+      typeof rawSettings.autoCheckRegularSupplements === 'boolean'
+        ? rawSettings.autoCheckRegularSupplements
+        : DEFAULT_SETTINGS.autoCheckRegularSupplements,
+    onboardingCompleted:
+      typeof rawSettings.onboardingCompleted === 'boolean'
+        ? rawSettings.onboardingCompleted
+        : DEFAULT_SETTINGS.onboardingCompleted,
+    showMorningCheckIn:
+      typeof rawSettings.showMorningCheckIn === 'boolean'
+        ? rawSettings.showMorningCheckIn
+        : DEFAULT_SETTINGS.showMorningCheckIn,
+    showStretchingTips:
+      typeof rawSettings.showStretchingTips === 'boolean'
+        ? rawSettings.showStretchingTips
+        : DEFAULT_SETTINGS.showStretchingTips,
+    showOverviewWeeklyChart:
+      typeof rawSettings.showOverviewWeeklyChart === 'boolean'
+        ? rawSettings.showOverviewWeeklyChart
+        : DEFAULT_SETTINGS.showOverviewWeeklyChart,
+    simplifiedWorkoutEntry:
+      typeof rawSettings.simplifiedWorkoutEntry === 'boolean'
+        ? rawSettings.simplifiedWorkoutEntry
+        : DEFAULT_SETTINGS.simplifiedWorkoutEntry,
+    singleRowSetEntry:
+      typeof rawSettings.singleRowSetEntry === 'boolean'
+        ? rawSettings.singleRowSetEntry
+        : DEFAULT_SETTINGS.singleRowSetEntry,
+    showHandDetail:
+      typeof rawSettings.showHandDetail === 'boolean'
+        ? rawSettings.showHandDetail
+        : DEFAULT_SETTINGS.showHandDetail,
+    timerSound:
+      rawSettings.timerSound === 'stopwatch' ||
+      rawSettings.timerSound === 'gong' ||
+      rawSettings.timerSound === 'signal' ||
+      rawSettings.timerSound === 'chime'
+        ? rawSettings.timerSound
+        : DEFAULT_SETTINGS.timerSound,
+    timerVibrateEnabled:
+      typeof rawSettings.timerVibrateEnabled === 'boolean'
+        ? rawSettings.timerVibrateEnabled
+        : DEFAULT_SETTINGS.timerVibrateEnabled,
+    themeMode:
+      rawSettings.themeMode === 'light' || rawSettings.themeMode === 'dark'
+        ? rawSettings.themeMode
+        : DEFAULT_SETTINGS.themeMode,
+    backgroundStyle:
+      rawSettings.backgroundStyle === 'clean' || rawSettings.backgroundStyle === 'ambient'
+        ? rawSettings.backgroundStyle
+        : DEFAULT_SETTINGS.backgroundStyle,
+    showExternalAiExports:
+      typeof rawSettings.showExternalAiExports === 'boolean'
+        ? rawSettings.showExternalAiExports
+        : DEFAULT_SETTINGS.showExternalAiExports,
   };
 
   return {

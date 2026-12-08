@@ -113,7 +113,7 @@ export const MorningCheckInModal: React.FC<MorningCheckInModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm overscroll-contain"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -121,172 +121,177 @@ export const MorningCheckInModal: React.FC<MorningCheckInModalProps> = ({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] p-5 pb-7 text-[#E6E9ED] space-y-5"
+        className="w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-surface border border-line-strong text-ink shadow-2xl"
       >
-        <div className="mx-auto h-1.5 w-10 rounded-full bg-white/20 sm:hidden" />
-
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs text-[#9BA3AF]">Ranní kontrola · předvyplněno z Nastavení</p>
-            <h3 className="text-xl font-bold">Jak se dnes cítíš?</h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zavřít"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED]"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Step 1: Status */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => handleStatusSelect('ok')}
-            className={`min-h-[48px] rounded-2xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-              status === 'ok'
-                ? 'bg-[#22C55E] text-[#052E16]'
-                : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.07]'
-            }`}
-          >
-            Všechno v pořádku
-          </button>
-          <button
-            type="button"
-            onClick={() => handleStatusSelect('sensitive')}
-            className={`min-h-[48px] rounded-2xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-              status === 'sensitive'
-                ? 'bg-[#F59E0B] text-[#271500]'
-                : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.07]'
-            }`}
-          >
-            Něco je citlivé
-          </button>
-          <button
-            type="button"
-            onClick={() => handleStatusSelect('pain')}
-            className={`min-h-[48px] rounded-2xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-              status === 'pain'
-                ? 'bg-[#EF4444] text-white'
-                : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.07]'
-            }`}
-          >
-            Něco bolí
-          </button>
-        </div>
-
-        {/* Conditional Multi-select areas */}
-        {status !== 'ok' && (
-          <div
-            className={`space-y-2.5 rounded-2xl bg-[#111518] border p-3.5 transition-colors ${
-              areaValidationError ? 'border-[#EF4444]' : 'border-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs text-[#9BA3AF]">
-              <span>Vyber oblasti (možno více)</span>
-              <span>Klepnutím přepneš Citl. / Bolí</span>
+        <div className="px-5 pt-3 pb-3 border-b border-line shrink-0 space-y-2">
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-line-strong sm:hidden" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs text-ink-muted">Ranní kontrola · předvyplněno z Nastavení</p>
+              <h3 className="text-lg sm:text-xl font-bold text-ink">Jak se dnes cítíš?</h3>
             </div>
-            {areaValidationError && (
-              <p className="text-xs font-medium text-[#F87171]">
-                Vyber alespoň jednu oblast, která je citlivá nebo bolí (aby se promítla do mapy šlach).
-              </p>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              {ORDERED_AREAS.map((area) => {
-                const selected = affectedAreas.find((a) => a.area === area);
-                return (
-                  <div key={area} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => toggleArea(area)}
-                      className={`min-h-[44px] flex-1 rounded-xl px-3 text-left text-xs font-medium transition-colors ${
-                        selected
-                          ? selected.severity === 'pain'
-                            ? 'bg-[#EF4444]/20 border border-[#EF4444] text-[#FECACA]'
-                            : 'bg-[#F59E0B]/20 border border-[#F59E0B] text-[#FDE68A]'
-                          : 'bg-[#171B1F] border border-white/[0.06] text-[#CBD5E1]'
-                      }`}
-                    >
-                      {SYMPTOM_AREA_LABELS[area]}
-                    </button>
-                    {selected && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Zavřít"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-elevated text-ink hover:bg-elevated-hover transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Step 1: Status */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => handleStatusSelect('ok')}
+              className={`min-h-[46px] rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                status === 'ok'
+                  ? 'bg-emerald-600 text-white dark:bg-[#22C55E] dark:text-[#052E16] shadow-sm'
+                  : 'bg-inset text-ink-secondary border border-line'
+              }`}
+            >
+              Vše OK
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStatusSelect('sensitive')}
+              className={`min-h-[46px] rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                status === 'sensitive'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'bg-inset text-ink-secondary border border-line'
+              }`}
+            >
+              Citlivé
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStatusSelect('pain')}
+              className={`min-h-[46px] rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                status === 'pain'
+                  ? 'bg-[#EF4444] text-white shadow-sm'
+                  : 'bg-inset text-ink-secondary border border-line'
+              }`}
+            >
+              Něco bolí
+            </button>
+          </div>
+
+          {/* Conditional Multi-select areas */}
+          {status !== 'ok' && (
+            <div
+              className={`space-y-2.5 rounded-2xl bg-inset border p-3.5 transition-colors ${
+                areaValidationError ? 'border-[#EF4444]' : 'border-line'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs text-ink-muted">
+                <span>Vyber oblasti (možno více)</span>
+                <span>Klepnutím přepneš Citl. / Bolí</span>
+              </div>
+              {areaValidationError && (
+                <p className="text-xs font-medium text-red-600 dark:text-[#F87171]">
+                  Vyber alespoň jednu oblast, která je citlivá nebo bolí (aby se promítla do mapy šlach).
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {ORDERED_AREAS.map((area) => {
+                  const selected = affectedAreas.find((a) => a.area === area);
+                  return (
+                    <div key={area} className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => toggleAreaSeverity(area)}
-                        className={`min-h-[44px] px-2.5 rounded-xl text-[11px] font-semibold ${
-                          selected.severity === 'pain'
-                            ? 'bg-[#EF4444] text-white'
-                            : 'bg-[#F59E0B] text-[#271500]'
+                        onClick={() => toggleArea(area)}
+                        className={`min-h-[42px] flex-1 rounded-xl px-3 text-left text-xs font-medium transition-colors ${
+                          selected
+                            ? selected.severity === 'pain'
+                              ? 'bg-red-500/15 border border-red-500 text-red-700 dark:text-[#FECACA]'
+                              : 'bg-amber-500/15 border border-amber-500 text-amber-800 dark:text-[#FDE68A]'
+                            : 'bg-surface border border-line text-ink-secondary'
                         }`}
                       >
-                        {selected.severity === 'pain' ? 'Bolí' : 'Citl.'}
+                        {SYMPTOM_AREA_LABELS[area]}
                       </button>
-                    )}
-                  </div>
-                );
-              })}
+                      {selected && (
+                        <button
+                          type="button"
+                          onClick={() => toggleAreaSeverity(area)}
+                          className={`min-h-[42px] px-2.5 rounded-xl text-[11px] font-semibold ${
+                            selected.severity === 'pain'
+                              ? 'bg-[#EF4444] text-white'
+                              : 'bg-amber-500 text-slate-950'
+                          }`}
+                        >
+                          {selected.severity === 'pain' ? 'Bolí' : 'Citl.'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Fatigue 1-5 */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-ink font-semibold">Celková ranní únava</span>
+              <span className="font-mono-tabular text-xs text-ink-muted">
+                {fatigue} / 5 ({fatigue <= 2 ? 'nízká' : fatigue === 3 ? 'střední' : 'vysoká'})
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[1, 2, 3, 4, 5].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setFatigue(val)}
+                  className={`min-h-[42px] rounded-xl font-mono-tabular text-sm font-semibold transition-colors ${
+                    fatigue === val
+                      ? 'bg-accent text-accent-fg shadow-sm'
+                      : 'bg-inset text-ink-secondary border border-line'
+                  }`}
+                >
+                  {val}
+                </button>
+              ))}
             </div>
           </div>
-        )}
 
-        {/* Fatigue 1-5 */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-[#CBD5E1] font-medium">Celková ranní únava</span>
-            <span className="font-mono-tabular text-xs text-[#9BA3AF]">
-              {fatigue} / 5 ({fatigue <= 2 ? 'nízká' : fatigue === 3 ? 'střední' : 'vysoká'})
-            </span>
-          </div>
-          <div className="grid grid-cols-5 gap-2">
-            {[1, 2, 3, 4, 5].map((val) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setFatigue(val)}
-                className={`min-h-[44px] rounded-xl font-mono-tabular text-sm font-semibold transition-colors ${
-                  fatigue === val
-                    ? 'bg-[#A8C7FA] text-[#062E6F]'
-                    : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
-                }`}
-              >
-                {val}
-              </button>
-            ))}
-          </div>
+          {/* Keyboard-free Sleep Picker */}
+          <TouchTimeControl
+            label="Délka spánku"
+            value={sleepHours}
+            min={4}
+            max={11}
+            step={0.5}
+            sliderStep={0.5}
+            unit="h"
+            presets={[6, 6.5, 7, 7.5, 8, 8.5]}
+            hapticsEnabled={hapticsEnabled}
+            soundEnabled={soundEnabled}
+            onChange={setSleepHours}
+            formatPreset={(v) => `${String(v).replace('.', ',')}h`}
+          />
+
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Nepovinná ranní poznámka…"
+            className="min-h-[42px] w-full rounded-xl bg-inset border border-line-strong px-3.5 text-sm text-ink placeholder:text-ink-muted"
+          />
         </div>
 
-        {/* Keyboard-free Sleep Picker */}
-        <TouchTimeControl
-          label="Délka spánku"
-          value={sleepHours}
-          min={4}
-          max={11}
-          step={0.5}
-          sliderStep={0.5}
-          unit="h"
-          presets={[6, 6.5, 7, 7.5, 8, 8.5]}
-          hapticsEnabled={hapticsEnabled}
-          soundEnabled={soundEnabled}
-          onChange={setSleepHours}
-          formatPreset={(v) => `${String(v).replace('.', ',')}h`}
-        />
-
-        <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Nepovinná ranní poznámka…"
-          className="min-h-[44px] w-full rounded-xl bg-[#111518] border border-white/[0.08] px-3.5 text-sm text-[#E6E9ED] placeholder:text-[#64748B]"
-        />
-
-        <button
-          type="submit"
-          className="w-full min-h-[48px] rounded-2xl bg-[#A8C7FA] text-[#062E6F] font-semibold text-base hover:bg-[#BED6FB]"
-        >
-          Uložit ranní check-in
-        </button>
+        <div className="px-5 py-3 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-line bg-surface shrink-0">
+          <button
+            type="submit"
+            className="w-full min-h-[48px] rounded-2xl bg-accent text-accent-fg font-bold text-base hover:bg-accent-hover shadow-sm active:scale-[0.99] transition-all"
+          >
+            Uložit ranní check-in
+          </button>
+        </div>
       </form>
     </div>
   );

@@ -1,17 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BarChart3, Dumbbell, Home, Settings, ShieldCheck, X } from 'lucide-react';
 import { GeminiCoachModal } from './components/GeminiCoachModal';
 import { MorningCheckInModal } from './components/MorningCheckInModal';
 import { MuscleDetailSheet } from './components/MuscleDetailSheet';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { OnboardingWizardModal } from './components/OnboardingWizardModal';
 import { OverviewTab } from './components/OverviewTab';
+import { PostWorkoutMobilityModal } from './components/PostWorkoutMobilityModal';
 import { ProgressTab } from './components/ProgressTab';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuickLogModal } from './components/QuickLogModal';
 import { RecoveryModal } from './components/RecoveryModal';
 import { ScienceModal } from './components/ScienceModal';
 import { SettingsTab } from './components/SettingsTab';
+import { SportAmbientBackdrop } from './components/SportAmbientBackdrop';
 import { WorkoutTab } from './components/WorkoutTab';
+import { MobilityPhase } from './data/mobilityProtocols';
 import { createDemoWeekState, createInitialEmptyState } from './data/physiology';
 import {
   AppDataState,
@@ -52,19 +56,39 @@ export default function App() {
   const skipNextSaveRef = useRef<boolean>(initialLoadRef.current!.recoveredFromCorruption);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeTab, setActiveTab] = useState<MainTab>('overview');
+  const [workoutTabSport, setWorkoutTabSport] = useState<SportType>('home');
   const [progressPeriodDays, setProgressPeriodDays] = useState<7 | 30 | 60 | 90 | 365>(7);
   const [editingWorkout, setEditingWorkout] = useState<WorkoutEntry | null>(null);
   const [repeatingWorkout, setRepeatingWorkout] = useState<WorkoutEntry | null>(null);
+
+  // Sync Light / Dark theme and Sport-Ambient mode classes on <html>
+  const isDarkTheme = (state.settings.themeMode ?? 'dark') === 'dark';
+  const backgroundStyle = state.settings.backgroundStyle ?? 'ambient';
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDarkTheme);
+    root.classList.toggle('ambient-mode', backgroundStyle === 'ambient');
+    root.style.colorScheme = isDarkTheme ? 'dark' : 'light';
+  }, [isDarkTheme, backgroundStyle]);
 
   // Modals
   const [quickLogTarget, setQuickLogTarget] = useState<{
     sport: SportType;
     minutes: number;
   } | null>(null);
+  const [mobilityModalTarget, setMobilityModalTarget] = useState<{
+    sport: SportType;
+    initialPhase: MobilityPhase;
+    completedWorkout?: WorkoutEntry;
+    allowSportSwitch?: boolean;
+  } | null>(null);
   const [morningCheckInOpen, setMorningCheckInOpen] = useState(false);
   const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
   const [scienceModalOpen, setScienceModalOpen] = useState(false);
   const [geminiCoachOpen, setGeminiCoachOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
+    () => !initialLoadRef.current!.state.settings.onboardingCompleted
+  );
   const [highlightAiSetup, setHighlightAiSetup] = useState(false);
   const [selectedMuscleId, setSelectedMuscleId] = useState<MuscleGroupId | null>(null);
   const [selectedJointId, setSelectedJointId] = useState<JointTendonId | null>(null);
@@ -94,6 +118,8 @@ export default function App() {
       if (selectedMuscleId || selectedJointId) {
         setSelectedMuscleId(null);
         setSelectedJointId(null);
+      } else if (mobilityModalTarget) {
+        setMobilityModalTarget(null);
       } else if (quickLogTarget) {
         setQuickLogTarget(null);
       } else if (morningCheckInOpen) {
@@ -111,6 +137,7 @@ export default function App() {
   }, [
     selectedMuscleId,
     selectedJointId,
+    mobilityModalTarget,
     quickLogTarget,
     morningCheckInOpen,
     geminiCoachOpen,
@@ -152,12 +179,21 @@ export default function App() {
   );
 
   const todayStr = getTodayDateStr(nowMs);
-  const todaySupplements: DailySupplements = state.supplements[todayStr] ?? {
-    creatine: false,
-    vitaminD3: false,
-    magnesium: false,
-    omega3: false,
+  const regularSupplements = state.settings.regularSupplements ?? [
+    'creatine',
+    'vitaminD3',
+    'magnesium',
+    'omega3',
+  ];
+  const autoPrefillSupplements = Boolean(state.settings.autoCheckRegularSupplements);
+  const defaultTodaySupplements: DailySupplements = {
+    creatine: autoPrefillSupplements && regularSupplements.includes('creatine'),
+    vitaminD3: autoPrefillSupplements && regularSupplements.includes('vitaminD3'),
+    magnesium: autoPrefillSupplements && regularSupplements.includes('magnesium'),
+    omega3: autoPrefillSupplements && regularSupplements.includes('omega3'),
   };
+  const todaySupplements: DailySupplements =
+    state.supplements[todayStr] ?? defaultTodaySupplements;
 
   const switchTab = (tab: MainTab, targetSectionId?: string) => {
     triggerHaptic('tap', state.settings.hapticsEnabled);
@@ -209,6 +245,14 @@ export default function App() {
     }));
     setQuickLogTarget(null);
     showToast('Aktivita uložena · svalová mapa aktualizována');
+    if (state.settings.showStretchingTips !== false) {
+      setMobilityModalTarget({
+        sport: entry.sport,
+        initialPhase: 'stretch',
+        completedWorkout: entry,
+        allowSportSwitch: false,
+      });
+    }
   };
 
   const handleSaveWorkout = (entry: WorkoutEntry, isEdit: boolean) => {
@@ -223,6 +267,23 @@ export default function App() {
     setRepeatingWorkout(null);
     setActiveTab('progress');
     showToast(isEdit ? 'Záznam upraven' : 'Trénink uložen');
+    if (!isEdit && state.settings.showStretchingTips !== false) {
+      setMobilityModalTarget({
+        sport: entry.sport,
+        initialPhase: 'stretch',
+        completedWorkout: entry,
+        allowSportSwitch: false,
+      });
+    }
+  };
+
+  const handleOpenMobilityGuide = (sport: SportType, phase: MobilityPhase) => {
+    triggerHaptic('tap', state.settings.hapticsEnabled);
+    setMobilityModalTarget({
+      sport,
+      initialPhase: phase,
+      allowSportSwitch: true,
+    });
   };
 
   const handleDeleteWorkout = (workoutId: string) => {
@@ -263,14 +324,34 @@ export default function App() {
     showToast('Ranní check-in uložen');
   };
 
+  const handleQuickOkCheckIn = () => {
+    const quickEntry: MorningCheckIn = {
+      id: todayCheckIn?.id || `ci-${Date.now()}`,
+      date: getTodayDateStr(),
+      timestamp: Date.now(),
+      status: 'ok',
+      affectedAreas: [],
+      fatigue: state.settings.defaultMorningFatigue ?? 2,
+      sleepHours: state.settings.defaultSleepHours ?? 7.5,
+    };
+    handleSaveMorningCheckIn(quickEntry);
+  };
+
   const handleToggleSupplement = (key: SupplementKey) => {
     triggerHaptic('tap', state.settings.hapticsEnabled);
     setState((prev) => {
+      const reg = prev.settings.regularSupplements ?? [
+        'creatine',
+        'vitaminD3',
+        'magnesium',
+        'omega3',
+      ];
+      const autoOn = Boolean(prev.settings.autoCheckRegularSupplements);
       const current = prev.supplements[todayStr] ?? {
-        creatine: false,
-        vitaminD3: false,
-        magnesium: false,
-        omega3: false,
+        creatine: autoOn && reg.includes('creatine'),
+        vitaminD3: autoOn && reg.includes('vitaminD3'),
+        magnesium: autoOn && reg.includes('magnesium'),
+        omega3: autoOn && reg.includes('omega3'),
       };
       return {
         ...prev,
@@ -292,7 +373,14 @@ export default function App() {
   const handleLoadDemoWeek = () => {
     triggerHaptic('success', state.settings.hapticsEnabled);
     clearWorkoutDraft();
-    setState(createDemoWeekState());
+    const demo = createDemoWeekState();
+    setState({
+      ...demo,
+      settings: {
+        ...demo.settings,
+        onboardingCompleted: true,
+      },
+    });
     setStorageWarning(null);
     showToast('Ukázkový týden načten');
   };
@@ -317,132 +405,151 @@ export default function App() {
     [state.workouts]
   );
 
+  const activeContextSport: SportType =
+    quickLogTarget?.sport ??
+    (activeTab === 'workout'
+      ? workoutTabSport
+      : recentWorkouts[0]?.sport ?? state.settings.enabledSports?.[0] ?? 'climbing');
+
   return (
-    <div className="min-h-screen bg-[#0E1113] text-[#E6E9ED] flex flex-col">
-      {/* Top Bar: Compact 52px on mobile, clean 3-zone contract on desktop */}
-      <header className="sticky top-0 z-30 h-[52px] md:h-16 bg-[#0E1113]/90 backdrop-blur-md border-b border-white/[0.06]">
-        <div className="mx-auto max-w-7xl h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-element brand title */}
-          <button
-            type="button"
-            onClick={() => switchTab('overview')}
-            className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-[#E6E9ED] whitespace-nowrap shrink-0 text-left"
-          >
-            <img
-              src="./pwa-192x192.png"
-              alt=""
-              aria-hidden="true"
-              className="h-7 w-7 rounded-lg object-cover border border-white/[0.14] shrink-0"
-            />
-            <span>KineLoad</span>
-          </button>
+    <div className="relative min-h-screen bg-canvas text-ink flex flex-col transition-colors duration-200">
+      <SportAmbientBackdrop sport={activeContextSport} styleMode={backgroundStyle} />
 
-          {/* Zone 2: Desktop nav links (single-line) */}
-          <nav
-            aria-label="Hlavní navigace"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-          >
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => switchTab(item.id)}
-                className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  activeTab === item.id
-                    ? 'border-[#A8C7FA] text-[#E6E9ED]'
-                    : 'border-transparent text-[#9BA3AF] hover:text-[#E6E9ED]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Zone 3: Single contextual primary action */}
-          <div className="flex items-center shrink-0">
+      <div className="relative z-10 flex flex-col flex-1">
+        {/* Top Bar: Compact 52px on mobile, clean 3-zone contract on desktop */}
+        <header
+          className={`sticky top-0 z-30 h-[52px] md:h-16 backdrop-blur-lg border-b border-line transition-colors ${
+            backgroundStyle === 'ambient' ? 'bg-canvas/70' : 'bg-canvas/90'
+          }`}
+        >
+          <div className="mx-auto max-w-7xl h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+            {/* Zone 1: Single-element brand title */}
             <button
               type="button"
-              onClick={() => {
+              onClick={() => switchTab('overview')}
+              className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 text-left"
+            >
+              <img
+                src="./pwa-192x192.png"
+                alt=""
+                aria-hidden="true"
+                className="h-8 w-8 rounded-full object-cover border border-line bg-white shadow-xs shrink-0"
+              />
+              <span>KineLoad</span>
+            </button>
+
+            {/* Zone 2: Desktop nav links (single-line) */}
+            <nav
+              aria-label="Hlavní navigace"
+              className="hidden md:flex items-center gap-6 text-sm font-medium"
+            >
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchTab(item.id)}
+                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                    activeTab === item.id
+                      ? 'border-accent text-ink font-semibold'
+                      : 'border-transparent text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Zone 3: Single contextual primary action */}
+            <div className="flex items-center shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('tap', state.settings.hapticsEnabled);
+                  setRecoveryModalOpen(true);
+                }}
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-accent-soft border border-accent/30 px-3 py-1.5 text-xs font-bold text-accent hover:bg-accent hover:text-accent-fg transition-colors whitespace-nowrap shrink-0"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Regenerace
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 pt-4 sm:pt-6 pb-36 md:pb-10">
+          <PWAInstallButton variant="banner" />
+
+          {storageWarning && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start justify-between gap-3 rounded-2xl bg-red-50 dark:bg-[#2A1B1C] border border-red-400/50 px-4 py-3 text-xs text-red-900 dark:text-[#FECACA]"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-red-600 dark:text-[#F87171] shrink-0 mt-0.5" />
+                <span>{storageWarning}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStorageWarning(null)}
+                aria-label="Zavřít upozornění"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'overview' && (
+            <OverviewTab
+              workouts={state.workouts}
+              settings={state.settings}
+              todayCheckIn={todayCheckIn}
+              todaySupplements={todaySupplements}
+              recovery={recovery}
+              jointStats={jointStats}
+              nowMs={nowMs}
+              onQuickLog={(sport, minutes) => {
+                triggerHaptic('tap', state.settings.hapticsEnabled);
+                setQuickLogTarget({ sport, minutes });
+              }}
+              onRepeatLastWorkout={handleRepeatLastWorkout}
+              onEditWorkout={handleEditWorkout}
+              onOpenMorningCheckIn={() => {
+                triggerHaptic('tap', state.settings.hapticsEnabled);
+                setMorningCheckInOpen(true);
+              }}
+              onQuickOkCheckIn={handleQuickOkCheckIn}
+              onOpenRecoveryModal={() => {
                 triggerHaptic('tap', state.settings.hapticsEnabled);
                 setRecoveryModalOpen(true);
               }}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#1E252D] px-3 py-1.5 text-xs font-semibold text-[#A8C7FA] hover:bg-[#27303A] transition-colors whitespace-nowrap shrink-0"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Regenerace
-            </button>
-          </div>
-        </div>
-      </header>
+              onOpenGeminiCoach={handleOpenAiConsult}
+              onOpenMobilityGuide={handleOpenMobilityGuide}
+              onToggleSupplement={handleToggleSupplement}
+              onNavigateToTab={switchTab}
+              onLoadDemoWeek={handleLoadDemoWeek}
+            />
+          )}
 
-      {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 pt-4 sm:pt-6 pb-36 md:pb-10">
-        <PWAInstallButton variant="banner" />
-
-        {storageWarning && (
-          <div
-            role="alert"
-            className="mb-4 flex items-start justify-between gap-3 rounded-2xl bg-[#2A1B1C] border border-[#EF4444]/40 px-4 py-3 text-xs text-[#FECACA]"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-[#F87171] shrink-0 mt-0.5" />
-              <span>{storageWarning}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setStorageWarning(null)}
-              aria-label="Zavřít upozornění"
-              className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg hover:bg-white/10 shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'overview' && (
-          <OverviewTab
-            workouts={state.workouts}
-            settings={state.settings}
-            todayCheckIn={todayCheckIn}
-            todaySupplements={todaySupplements}
-            recovery={recovery}
-            nowMs={nowMs}
-            onQuickLog={(sport, minutes) => {
-              triggerHaptic('tap', state.settings.hapticsEnabled);
-              setQuickLogTarget({ sport, minutes });
-            }}
-            onRepeatLastWorkout={handleRepeatLastWorkout}
-            onEditWorkout={handleEditWorkout}
-            onOpenMorningCheckIn={() => {
-              triggerHaptic('tap', state.settings.hapticsEnabled);
-              setMorningCheckInOpen(true);
-            }}
-            onOpenRecoveryModal={() => {
-              triggerHaptic('tap', state.settings.hapticsEnabled);
-              setRecoveryModalOpen(true);
-            }}
-            onOpenGeminiCoach={handleOpenAiConsult}
-            onToggleSupplement={handleToggleSupplement}
-            onNavigateToTab={switchTab}
-            onLoadDemoWeek={handleLoadDemoWeek}
-          />
-        )}
-
-        {activeTab === 'workout' && (
-          <WorkoutTab
-            settings={state.settings}
-            workouts={state.workouts}
-            editingWorkout={editingWorkout}
-            repeatingWorkout={repeatingWorkout}
-            onCancelEdit={() => {
-              const wasRepeating = Boolean(repeatingWorkout);
-              setEditingWorkout(null);
-              setRepeatingWorkout(null);
-              switchTab(wasRepeating ? 'overview' : 'progress');
-            }}
-            onSaveWorkout={handleSaveWorkout}
-          />
-        )}
+          {activeTab === 'workout' && (
+            <WorkoutTab
+              settings={state.settings}
+              workouts={state.workouts}
+              jointStats={jointStats}
+              editingWorkout={editingWorkout}
+              repeatingWorkout={repeatingWorkout}
+              onActiveSportChange={setWorkoutTabSport}
+              onOpenMobilityGuide={handleOpenMobilityGuide}
+              onCancelEdit={() => {
+                const wasRepeating = Boolean(repeatingWorkout);
+                setEditingWorkout(null);
+                setRepeatingWorkout(null);
+                switchTab(wasRepeating ? 'overview' : 'progress');
+              }}
+              onSaveWorkout={handleSaveWorkout}
+            />
+          )}
 
         {activeTab === 'progress' && (
           <ProgressTab
@@ -478,6 +585,10 @@ export default function App() {
               triggerHaptic('success', imported.settings.hapticsEnabled);
             }}
             onOpenScienceModal={() => setScienceModalOpen(true)}
+            onOpenOnboardingWizard={() => {
+              triggerHaptic('tap', state.settings.hapticsEnabled);
+              setOnboardingOpen(true);
+            }}
             onLoadDemoWeek={handleLoadDemoWeek}
             onResetAllData={handleResetAllData}
             highlightAiSetup={highlightAiSetup}
@@ -493,7 +604,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (lifted ~5mm above gesture / Circle to Search bar) */}
       <nav
         aria-label="Mobilní navigace"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14181C]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-4 items-center gap-1.5 px-2.5 pt-2.5 pb-[max(28px,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-md border-t border-line grid grid-cols-4 items-center gap-1.5 px-2.5 pt-2.5 pb-[max(28px,env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(15,23,42,0.06)] dark:shadow-none"
       >
         {navItems.map((item) => {
           const active = activeTab === item.id;
@@ -504,14 +615,14 @@ export default function App() {
               onClick={() => switchTab(item.id)}
               className={`min-h-[56px] w-full flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-all active:scale-[0.97] ${
                 active
-                  ? 'bg-[#A8C7FA]/16 border-[#A8C7FA]/55 text-[#A8C7FA]'
-                  : 'bg-[#1B2026]/80 border-white/[0.1] text-[#9BA3AF] hover:border-white/[0.18] hover:text-[#E6E9ED]'
+                  ? 'bg-accent-soft border-accent/60 text-accent'
+                  : 'bg-inset border-line text-ink-muted hover:border-line-strong hover:text-ink'
               }`}
             >
               {item.icon}
               <span
                 className={`text-[11px] leading-none tracking-tight ${
-                  active ? 'text-[#E6E9ED] font-semibold' : 'font-medium text-[#9BA3AF]'
+                  active ? 'text-ink font-semibold' : 'font-medium text-ink-muted'
                 }`}
               >
                 {item.label}
@@ -527,7 +638,7 @@ export default function App() {
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-[calc(92px_+_max(28px,env(safe-area-inset-bottom)))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#222830] border border-white/[0.12] px-4 py-2.5 text-xs font-medium text-[#E6E9ED] shadow-xl whitespace-nowrap"
+          className="fixed bottom-[calc(92px_+_max(28px,env(safe-area-inset-bottom)))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-slate-900 dark:bg-elevated border border-slate-700 dark:border-line-strong px-4 py-2.5 text-xs font-medium text-white dark:text-ink shadow-xl whitespace-nowrap"
         >
           {toastText}
         </div>
@@ -542,6 +653,23 @@ export default function App() {
           workouts={state.workouts}
           onSave={handleSaveQuickLog}
           onClose={() => setQuickLogTarget(null)}
+        />
+      )}
+
+      {mobilityModalTarget && (
+        <PostWorkoutMobilityModal
+          sport={mobilityModalTarget.sport}
+          initialPhase={mobilityModalTarget.initialPhase}
+          completedWorkout={mobilityModalTarget.completedWorkout}
+          allowSportSwitch={mobilityModalTarget.allowSportSwitch}
+          enabledSports={
+            state.settings.enabledSports && state.settings.enabledSports.length > 0
+              ? state.settings.enabledSports
+              : ['climbing', 'badminton', 'home', 'cycling']
+          }
+          settings={state.settings}
+          jointStats={jointStats}
+          onClose={() => setMobilityModalTarget(null)}
         />
       )}
 
@@ -604,6 +732,24 @@ export default function App() {
           }));
         }}
       />
+      {onboardingOpen && (
+        <OnboardingWizardModal
+          settings={state.settings}
+          onComplete={(nextSettings) => {
+            setState((prev) => ({ ...prev, settings: nextSettings }));
+            setOnboardingOpen(false);
+            showToast('Úvodní nastavení uloženo');
+          }}
+          onSkip={() => {
+            setState((prev) => ({
+              ...prev,
+              settings: { ...prev.settings, onboardingCompleted: true },
+            }));
+            setOnboardingOpen(false);
+          }}
+        />
+      )}
+      </div>
     </div>
   );
 }

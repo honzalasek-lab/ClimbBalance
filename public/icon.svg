@@ -1,49 +1,75 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#13191D" />
+  <defs>
+    <linearGradient id="m3ArmGrad" x1="0%" y1="35%" x2="100%" y2="35%">
+      <stop offset="0%" stop-color="#EA4335" />
+      <stop offset="48%" stop-color="#EA4335" />
+      <stop offset="56%" stop-color="#FA7B17" />
+      <stop offset="100%" stop-color="#FA7B17" />
+    </linearGradient>
+    <linearGradient id="m3HeadGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4285F4" />
+      <stop offset="100%" stop-color="#3367D6" />
+    </linearGradient>
+    <linearGradient id="m3TorsoGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCC934" />
+      <stop offset="100%" stop-color="#F9AB00" />
+    </linearGradient>
+    <linearGradient id="m3LegGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2E964A" />
+      <stop offset="100%" stop-color="#34A853" />
+    </linearGradient>
+    <filter id="m3SoftLayer" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.14" />
+    </filter>
+  </defs>
 
-  <!-- Head & neutral hair -->
-  <ellipse cx="256" cy="84" rx="22" ry="27" fill="#4B565C" />
-  <path d="M235,78 C235,58 277,58 277,78 C272,68 240,68 235,78 Z" fill="#323B40" />
+  <!-- Pure Google Pixel / Android 17 adaptive white container -->
+  <rect width="512" height="512" rx="116" fill="#FFFFFF" />
 
-  <!-- Neck & traps (Sage green) -->
-  <path d="M242,110 L270,110 L282,126 L230,126 Z" fill="#5D8466" />
-  <path d="M230,126 L210,136 L246,136 L256,144 L266,136 L302,136 L282,126 Z" fill="#5D8466" />
+  <!-- Material 3 Expressive iconic geometric athlete mark -->
+  <g transform="translate(256 256) scale(0.92) translate(-256 -256)">
+    <!-- Legs (Google Green overlapping ribbon pills) -->
+    <line
+      x1="256"
+      y1="306"
+      x2="168"
+      y2="418"
+      stroke="url(#m3LegGrad)"
+      stroke-width="48"
+      stroke-linecap="round"
+    />
+    <line
+      x1="256"
+      y1="306"
+      x2="344"
+      y2="418"
+      stroke="#34A853"
+      stroke-width="48"
+      stroke-linecap="round"
+      filter="url(#m3SoftLayer)"
+    />
 
-  <!-- Shoulders / Delts (Coral red) -->
-  <path d="M210,136 C192,144 186,164 190,180 L212,172 L222,142 Z" fill="#EB5C52" />
-  <path d="M302,136 C320,144 326,164 322,180 L300,172 L290,142 Z" fill="#EB5C52" />
+    <!-- Raised sweeping athletic arms ribbon (Google Red -> Vibrant Orange) -->
+    <path
+      d="M 138 122 C 154 184 202 204 256 204 C 310 204 358 184 374 122"
+      fill="none"
+      stroke="url(#m3ArmGrad)"
+      stroke-width="48"
+      stroke-linecap="round"
+    />
 
-  <!-- Chest (Warm orange) -->
-  <path d="M222,140 L253,146 L253,186 C236,190 218,184 214,170 Z" fill="#EF9D3E" />
-  <path d="M290,140 L259,146 L259,186 C276,190 294,184 298,170 Z" fill="#EF9D3E" />
+    <!-- Core / Torso pill (Google Amber Yellow with subtle Material 3 elevation) -->
+    <rect
+      x="231"
+      y="180"
+      width="50"
+      height="148"
+      rx="25"
+      fill="url(#m3TorsoGrad)"
+      filter="url(#m3SoftLayer)"
+    />
 
-  <!-- Upper arms / Biceps (Warm orange) -->
-  <path d="M190,184 L211,176 L207,216 L181,226 C181,206 184,192 190,184 Z" fill="#EF9D3E" />
-  <path d="M322,184 L301,176 L305,216 L331,226 C331,206 328,192 322,184 Z" fill="#EF9D3E" />
-
-  <!-- Forearms & hands (Coral red) -->
-  <path d="M180,230 L204,220 L184,274 L166,268 Z" fill="#EB5C52" />
-  <path d="M332,230 L308,220 L328,274 L346,268 Z" fill="#EB5C52" />
-  <circle cx="168" cy="288" r="14" fill="#EB5C52" />
-  <circle cx="344" cy="288" r="14" fill="#EB5C52" />
-
-  <!-- Core / Abs (Ochre gold + orange obliques) -->
-  <rect x="234" y="192" width="19" height="18" rx="4" fill="#C9A441" />
-  <rect x="259" y="192" width="19" height="18" rx="4" fill="#C9A441" />
-  <rect x="234" y="214" width="19" height="18" rx="4" fill="#C9A441" />
-  <rect x="259" y="214" width="19" height="18" rx="4" fill="#C9A441" />
-  <rect x="236" y="236" width="17" height="22" rx="4" fill="#C9A441" />
-  <rect x="259" y="236" width="17" height="22" rx="4" fill="#C9A441" />
-  <path d="M216,188 L230,192 L228,248 L218,242 Z" fill="#EF9D3E" />
-  <path d="M296,188 L282,192 L284,248 L294,242 Z" fill="#EF9D3E" />
-
-  <!-- Quads (Ochre gold) -->
-  <path d="M218,252 L252,268 L244,344 L220,350 C208,320 208,278 218,252 Z" fill="#C9A441" />
-  <path d="M294,252 L260,268 L268,344 L292,350 C304,320 304,278 294,252 Z" fill="#C9A441" />
-
-  <!-- Calves & feet (Sage green) -->
-  <path d="M220,356 L243,352 L238,442 L222,442 L214,394 Z" fill="#5D8466" />
-  <path d="M292,356 L269,352 L274,442 L290,442 L298,394 Z" fill="#5D8466" />
-  <ellipse cx="222" cy="450" rx="16" ry="8" fill="#5D8466" />
-  <ellipse cx="290" cy="450" rx="16" ry="8" fill="#5D8466" />
+    <!-- Head (Google Blue) -->
+    <circle cx="256" cy="114" r="40" fill="url(#m3HeadGrad)" />
+  </g>
 </svg>

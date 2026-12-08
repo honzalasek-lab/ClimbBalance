@@ -20,7 +20,10 @@ import {
   getTodayDateStr,
   getYesterdayDateStr,
 } from '../utils/calculations';
+import { RpeSliderControl } from './RpeSliderControl';
+import { SportVectorIcon } from './SportVectorIcon';
 import { TouchTimeControl } from './TouchTimeControl';
+import { SPORT_VISUAL_THEMES } from '../data/sportThemes';
 
 interface QuickLogModalProps {
   initialSport: SportType;
@@ -76,11 +79,11 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     };
   }, []);
 
-  // Quick 1-tap sport context
-  const [climbStyle, setClimbStyle] = useState<ClimbingDetails['style']>('boulder');
-  const [climbAngle, setClimbAngle] = useState<ClimbingDetails['wallAngle']>('vertical');
+  // Quick 1-tap sport context (Defaults: Climbing -> Lano, Badminton -> Dvouhra)
+  const [climbStyle, setClimbStyle] = useState<ClimbingDetails['style']>('lead');
   const [climbGrip, setClimbGrip] = useState<ClimbingGripType>('mixed');
   const [badmintonType, setBadmintonType] = useState<BadmintonDetails['matchType']>('singles');
+  const [badmintonSets, setBadmintonSets] = useState<number>(6);
   const [cyclingTerrain, setCyclingTerrain] = useState<CyclingDetails['terrain']>('rolling');
   const [cyclingIntensity, setCyclingIntensity] = useState<CyclingDetails['intensity']>('z2');
 
@@ -213,8 +216,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
             climbingDetails: {
               style: climbStyle,
               grade: '6A–6B',
-              routeCount: climbStyle === 'hangboard' ? 6 : 10,
-              wallAngle: climbAngle,
+              routeCount: 10,
+              wallAngle: climbStyle === 'boulder' ? 'overhang' : 'vertical',
               intensity: climbStyle === 'boulder' ? 'power' : 'endurance',
               gripType: climbGrip,
             },
@@ -224,7 +227,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
         ? {
             badmintonDetails: {
               matchType: badmintonType,
-              setsCount: 3,
+              setsCount: badmintonSets,
             },
           }
         : {}),
@@ -243,9 +246,11 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     onSave(entry);
   };
 
+  const spTheme = SPORT_VISUAL_THEMES[initialSport];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm overscroll-contain"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -253,17 +258,24 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
       <form
         onSubmit={handleSave}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] text-[#E6E9ED] shadow-2xl"
+        className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-surface border border-line-strong text-ink shadow-2xl"
       >
-        <div className="px-4 pt-3 pb-2.5 border-b border-white/[0.06] shrink-0 space-y-2">
-          <div className="mx-auto h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="px-4 pt-3 pb-2.5 border-b border-line shrink-0 space-y-2">
+          <div className="mx-auto h-1 w-10 rounded-full bg-line-strong sm:hidden" />
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base sm:text-lg font-bold truncate">
-              {getSportLabel(initialSport)}
-            </h3>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${spTheme.iconBoxClass}`}
+              >
+                <SportVectorIcon sport={initialSport} className="w-5 h-5" />
+              </div>
+              <h3 className={`text-base sm:text-lg font-bold truncate ${spTheme.textAccentClass}`}>
+                {getSportLabel(initialSport)}
+              </h3>
+            </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Compact 1-tap Today / Yesterday / Calendar Switch */}
-              <div className="flex items-center gap-0.5 rounded-xl bg-[#111518] p-0.5 border border-white/[0.06]">
+              <div className="flex items-center gap-0.5 rounded-xl bg-inset p-0.5 border border-line">
                 <button
                   type="button"
                   onClick={() => {
@@ -272,8 +284,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   }}
                   className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                     isToday
-                      ? 'bg-[#A8C7FA] text-[#062E6F]'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   Dnes
@@ -286,8 +298,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   }}
                   className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                     isYesterday
-                      ? 'bg-[#A8C7FA] text-[#062E6F]'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   Včera
@@ -299,8 +311,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   title="Vybrat datum z kalendáře"
                   className={`min-h-[34px] min-w-[34px] inline-flex items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors ${
                     isCustomPastDate || showCalendarBar
-                      ? 'bg-[#A8C7FA] text-[#062E6F]'
-                      : 'text-[#9BA3AF] hover:text-[#E6E9ED]'
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   <Calendar className="w-3.5 h-3.5 shrink-0" />
@@ -315,7 +327,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Zavřít"
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED] hover:bg-[#2B333E]"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-elevated text-ink hover:bg-elevated-hover transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -323,8 +335,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
           </div>
 
           {(showCalendarBar || isCustomPastDate) && (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#111518] border border-white/[0.06] px-2.5 py-1.5">
-              <label htmlFor="quick-log-date" className="text-xs text-[#CBD5E1] font-medium">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-inset border border-line px-2.5 py-1.5">
+              <label htmlFor="quick-log-date" className="text-xs text-ink-secondary font-medium">
                 Datum aktivity
               </label>
               <input
@@ -339,8 +351,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                     setSelectedDate(val);
                   }
                 }}
-                style={{ colorScheme: 'dark' }}
-                className="min-h-[32px] rounded-lg bg-[#171B1F] border border-white/[0.12] px-2 text-xs font-mono-tabular text-[#E6E9ED] focus:outline-none focus:border-[#A8C7FA]"
+                className="min-h-[32px] rounded-lg bg-surface border border-line-strong px-2 text-xs font-mono-tabular text-ink focus:outline-none focus:border-accent"
               />
             </div>
           )}
@@ -368,13 +379,13 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
 
           {/* Quick 1-tap Home Workout Preview (from last workout) */}
           {initialSport === 'home' && preparedHomeExercises.length > 0 && (
-            <div className="rounded-2xl bg-[#111518] border border-white/[0.06] px-3 py-2 space-y-0.5">
-              <div className="text-[11px] font-medium text-[#A8C7FA]">
+            <div className="rounded-2xl bg-inset border border-line px-3 py-2 space-y-0.5">
+              <div className="text-[11px] font-semibold text-accent">
                 {latestHomeWorkout
                   ? 'Zapíše se podle posledního domácího tréninku:'
                   : 'Zapíše se základní doplněk k lezení:'}
               </div>
-              <div className="text-xs text-[#CBD5E1] leading-snug line-clamp-2">
+              <div className="text-xs text-ink-secondary leading-snug line-clamp-2">
                 {preparedHomeExercises
                   .map((ex) => {
                     const maxW = Math.max(...ex.sets.map((s) => s.addedWeightKg));
@@ -392,118 +403,146 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
             </div>
           )}
 
-          {/* Quick 1-tap Climbing Style, Wall Angle & Dominant Grip */}
+          {/* Quick 1-tap Climbing Style (Lano / Boulder) & Grip Type */}
           {initialSport === 'climbing' && (
-            <div className="space-y-1.5 rounded-2xl bg-[#111518] border border-white/[0.06] p-2.5">
-              <div className="flex items-center justify-between text-[11px] text-[#9BA3AF]">
-                <span className="font-medium text-[#CBD5E1]">Typ, sklon a úchop</span>
-                <span>
-                  {climbGrip === 'crimps' ? 'Vyšší zátěž poutek A2/A4' : 'Pro odhad šlach'}
-                </span>
+            <div className="space-y-2 rounded-2xl bg-inset border border-line p-2.5">
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-ink">Typ lezení</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'lead', label: 'Lano' },
+                      { id: 'boulder', label: 'Boulder' },
+                    ] as { id: ClimbingDetails['style']; label: string }[]
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setClimbStyle(st.id)}
+                      className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
+                        climbStyle === st.id
+                          ? 'bg-accent text-accent-fg shadow-sm'
+                          : 'bg-surface text-ink-secondary border border-line'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: 'boulder', label: 'Boulder' },
-                    { id: 'lead', label: 'Lano' },
-                    { id: 'hangboard', label: 'Lišta / Vis' },
-                  ] as { id: ClimbingDetails['style']; label: string }[]
-                ).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setClimbStyle(st.id)}
-                    className={`min-h-[34px] rounded-xl text-xs font-semibold transition-colors ${
-                      climbStyle === st.id
-                        ? 'bg-[#A8C7FA] text-[#062E6F]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: 'slab', label: 'Položená' },
-                    { id: 'vertical', label: 'Kolmá' },
-                    { id: 'overhang', label: 'Převis' },
-                  ] as { id: ClimbingDetails['wallAngle']; label: string }[]
-                ).map((ang) => (
-                  <button
-                    key={ang.id}
-                    type="button"
-                    onClick={() => setClimbAngle(ang.id)}
-                    className={`min-h-[34px] rounded-xl text-xs font-semibold transition-colors ${
-                      climbAngle === ang.id
-                        ? 'bg-[#A8C7FA]/25 border border-[#A8C7FA] text-[#A8C7FA]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
-                    }`}
-                  >
-                    {ang.label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { id: 'crimps', label: 'Lišty' },
-                    { id: 'slopers', label: 'Obliny' },
-                    { id: 'jugs', label: 'Madla' },
-                    { id: 'mixed', label: 'Mix' },
-                  ] as { id: ClimbingGripType; label: string }[]
-                ).map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setClimbGrip(g.id)}
-                    className={`min-h-[34px] rounded-xl text-xs font-semibold transition-colors ${
-                      climbGrip === g.id
-                        ? 'bg-[#F59E0B]/20 border border-[#F59E0B] text-[#FBBF24]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
-                    }`}
-                  >
-                    {g.label}
-                  </button>
-                ))}
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-ink">Typ chytů</span>
+                  <span className="text-ink-muted">
+                    {climbGrip === 'crimps' ? 'Vyšší zátěž poutek' : 'Pro odhad šlach'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: 'jugs', label: 'Madla' },
+                      { id: 'slopers', label: 'Obliny' },
+                      { id: 'crimps', label: 'Lišty' },
+                      { id: 'mixed', label: 'Mix' },
+                    ] as { id: ClimbingGripType; label: string }[]
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setClimbGrip(g.id)}
+                      className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
+                        climbGrip === g.id
+                          ? 'bg-amber-500/20 border border-amber-500 text-amber-800 dark:text-amber-300'
+                          : 'bg-surface text-ink-secondary border border-line'
+                      }`}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
           {/* Quick 1-tap Badminton Profile */}
           {initialSport === 'badminton' && (
-            <div className="space-y-1.5 rounded-2xl bg-[#111518] border border-white/[0.06] p-2.5">
-              <div className="text-[11px] font-medium text-[#CBD5E1]">Herní formát</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: 'singles', label: 'Dvouhra' },
-                    { id: 'doubles', label: 'Čtyřhra' },
-                    { id: 'drills', label: 'Trénink' },
-                  ] as { id: BadmintonDetails['matchType']; label: string }[]
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setBadmintonType(m.id)}
-                    className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
-                      badmintonType === m.id
-                        ? 'bg-[#A8C7FA] text-[#062E6F]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
+            <div className="space-y-2 rounded-2xl bg-inset border border-line p-2.5">
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-ink">Herní formát</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'singles', label: 'Dvouhra' },
+                      { id: 'doubles', label: 'Čtyřhra' },
+                      { id: 'drills', label: 'Trénink' },
+                    ] as { id: BadmintonDetails['matchType']; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setBadmintonType(m.id)}
+                      className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
+                        badmintonType === m.id
+                          ? 'bg-emerald-600 dark:bg-emerald-400 text-white dark:text-slate-950 font-bold shadow-sm'
+                          : 'bg-surface text-ink-secondary border border-line'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-ink">Počet setů</span>
+                  <div className="inline-flex items-center gap-1 rounded-lg bg-surface border border-line p-0.5">
+                    <button
+                      type="button"
+                      aria-label="Ubrat set"
+                      onClick={() => setBadmintonSets((prev) => Math.max(1, prev - 1))}
+                      className="h-5 w-5 flex items-center justify-center rounded text-xs font-bold text-ink-secondary hover:bg-elevated hover:text-ink transition-colors"
+                    >
+                      −
+                    </button>
+                    <span className="min-w-[1.5rem] text-center font-mono-tabular text-[11px] font-bold text-ink">
+                      {badmintonSets}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Přidat set"
+                      onClick={() => setBadmintonSets((prev) => Math.min(15, prev + 1))}
+                      className="h-5 w-5 flex items-center justify-center rounded text-xs font-bold text-ink-secondary hover:bg-elevated hover:text-ink transition-colors"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[4, 5, 6, 7, 8].map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => setBadmintonSets(cnt)}
+                      className={`min-h-[36px] rounded-xl font-mono-tabular text-xs font-semibold transition-colors ${
+                        badmintonSets === cnt
+                          ? 'bg-emerald-600 dark:bg-emerald-400 text-white dark:text-slate-950 font-bold shadow-sm'
+                          : 'bg-surface text-ink-secondary border border-line'
+                      }`}
+                    >
+                      {cnt}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
           {/* Quick 1-tap Cycling Profile */}
           {initialSport === 'cycling' && (
-            <div className="space-y-1.5 rounded-2xl bg-[#111518] border border-white/[0.06] p-2.5">
-              <div className="text-[11px] font-medium text-[#CBD5E1]">Profil &amp; tempo jízdy</div>
+            <div className="space-y-1.5 rounded-2xl bg-inset border border-line p-2.5">
+              <div className="text-[11px] font-semibold text-ink">Profil &amp; tempo jízdy</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
@@ -518,8 +557,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                     onClick={() => setCyclingTerrain(t.id)}
                     className={`min-h-[34px] rounded-xl text-xs font-semibold transition-colors ${
                       cyclingTerrain === t.id
-                        ? 'bg-[#A8C7FA] text-[#062E6F]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
+                        ? 'bg-accent text-accent-fg shadow-sm'
+                        : 'bg-surface text-ink-muted border border-line'
                     }`}
                   >
                     {t.label}
@@ -540,8 +579,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                     onClick={() => setCyclingIntensity(int.id)}
                     className={`min-h-[34px] rounded-xl text-xs font-semibold transition-colors ${
                       cyclingIntensity === int.id
-                        ? 'bg-[#A8C7FA]/25 border border-[#A8C7FA] text-[#A8C7FA]'
-                        : 'bg-[#171B1F] text-[#9BA3AF] border border-white/[0.06]'
+                        ? 'bg-accent-soft border border-accent text-accent'
+                        : 'bg-surface text-ink-muted border border-line'
                     }`}
                   >
                     {int.label}
@@ -551,38 +590,24 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
             </div>
           )}
 
-          {/* RPE 1-10 */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs sm:text-sm">
-              <span className="text-[#CBD5E1] font-medium">Náročnost RPE (1–10)</span>
-              <span className="font-mono-tabular font-bold text-[#A8C7FA]">{rpe} / 10</span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setRpe(val)}
-                  className={`min-h-[36px] rounded-xl font-mono-tabular text-sm font-semibold transition-colors ${
-                    rpe === val
-                      ? 'bg-[#A8C7FA] text-[#062E6F]'
-                      : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06] hover:bg-[#222830]'
-                  }`}
-                >
-                  {val}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Tactile 1–10 Haptic RPE Slider */}
+          <RpeSliderControl
+            compact
+            value={rpe}
+            onChange={setRpe}
+            durationMin={durationMin}
+            hapticsEnabled={settings.hapticsEnabled}
+            soundEnabled={settings.soundEnabled}
+          />
 
           {/* Feeling + Optional Note Toggle */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm text-[#CBD5E1] font-medium">Celkový pocit</span>
+              <span className="text-xs sm:text-sm text-ink font-semibold">Celkový pocit</span>
               <button
                 type="button"
                 onClick={() => setShowNote((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#9BA3AF] hover:text-[#A8C7FA] py-0.5"
+                className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-accent py-0.5"
               >
                 <StickyNote className="w-3.5 h-3.5" />
                 {showNote || note.trim() ? 'Skrýt poznámku' : '+ Poznámka'}
@@ -602,8 +627,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   onClick={() => setFeeling(opt.id)}
                   className={`min-h-[38px] rounded-xl text-xs sm:text-sm font-medium transition-colors ${
                     feeling === opt.id
-                      ? 'bg-[#A8C7FA] text-[#062E6F] font-semibold'
-                      : 'bg-[#111518] text-[#CBD5E1] border border-white/[0.06]'
+                      ? 'bg-accent text-accent-fg font-semibold shadow-sm'
+                      : 'bg-inset text-ink-secondary border border-line'
                   }`}
                 >
                   {opt.label}
@@ -618,19 +643,19 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Např. převislé bouldery, dobrý pocit…"
-                className="min-h-[40px] w-full rounded-xl bg-[#111518] border border-white/[0.08] px-3 text-sm text-[#E6E9ED] placeholder:text-[#64748B]"
+                className="min-h-[40px] w-full rounded-xl bg-inset border border-line-strong px-3 text-sm text-ink placeholder:text-ink-muted"
               />
             )}
           </div>
         </div>
 
-        {/* Always-visible pinned Save footer */}
-        <div className="shrink-0 border-t border-white/[0.06] bg-[#171B1F] px-4 pt-2.5 pb-4">
+        {/* Always-visible pinned Save footer styled in sport color */}
+        <div className="shrink-0 border-t border-line bg-surface px-4 pt-2.5 pb-4">
           <button
             type="submit"
-            className="w-full min-h-[46px] rounded-2xl bg-[#A8C7FA] text-[#062E6F] font-semibold text-base hover:bg-[#BED6FB] active:scale-[0.99] transition-transform"
+            className={`w-full min-h-[48px] rounded-2xl font-bold text-base shadow-md active:scale-[0.99] transition-all ${spTheme.primaryBtnClass}`}
           >
-            Uložit aktivitu
+            Uložit aktivitu · {Math.round(durationMin * rpe)} AU
           </button>
         </div>
       </form>

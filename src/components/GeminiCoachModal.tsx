@@ -248,26 +248,26 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl h-[88vh] sm:h-[82vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#171B1F] border border-white/[0.1] text-[#E6E9ED] overflow-hidden"
+        className="w-full max-w-2xl h-[88vh] sm:h-[82vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-surface border border-line-strong text-ink overflow-hidden shadow-2xl"
       >
         {/* Clean, Focused Header */}
-        <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-white/[0.08] space-y-2.5">
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-white/20 sm:hidden" />
+        <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-line space-y-2.5">
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-ink-muted/30 sm:hidden" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A8C7FA]/15 text-[#A8C7FA]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold leading-tight">Konzultace s AI</h2>
-                <p className="text-xs text-[#9BA3AF] truncate">
+                <h2 className="text-lg font-bold leading-tight text-ink">Konzultace s AI</h2>
+                <p className="text-xs text-ink-muted truncate">
                   {activeLabel} · tréninková data připojena automaticky
                 </p>
               </div>
@@ -283,7 +283,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                   }}
                   aria-label="Nová konverzace"
                   title="Nová konverzace"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#222830] text-[#CBD5E1] hover:text-white"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-elevated hover:bg-elevated-hover text-ink-secondary hover:text-ink transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -293,7 +293,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                 onClick={onOpenAiSettings}
                 aria-label="Změnit AI v nastavení"
                 title="Změnit AI v nastavení"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#222830] text-[#CBD5E1] hover:text-white"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-elevated hover:bg-elevated-hover text-ink-secondary hover:text-ink transition-colors"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -301,7 +301,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Zavřít konzultaci"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#222830] text-[#E6E9ED]"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-elevated hover:bg-elevated-hover text-ink transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -309,7 +309,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
           </div>
 
           {copiedNotice && (
-            <div className="rounded-xl bg-[#0F2517] border border-[#22C55E]/35 px-3 py-2 text-xs text-[#86EFAC]">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-500/40 text-emerald-800 dark:bg-[#0F2517] dark:border-[#22C55E]/35 dark:text-[#86EFAC] px-3 py-2 text-xs">
               {copiedNotice}
             </div>
           )}
@@ -317,7 +317,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
 
         {/* Optional full context preview */}
         {showContext && (
-          <div className="shrink-0 max-h-44 overflow-y-auto bg-[#0E1113] border-b border-white/[0.08] p-4 font-mono-tabular text-[11px] text-[#9BA3AF] whitespace-pre-wrap">
+          <div className="shrink-0 max-h-44 overflow-y-auto bg-inset border-b border-line p-4 font-mono-tabular text-[11px] text-ink-muted whitespace-pre-wrap">
             {fullExportContext}
           </div>
         )}
@@ -328,7 +328,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
               {messages.length === 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs text-[#9BA3AF] leading-relaxed">
+                  <p className="text-xs text-ink-muted leading-relaxed">
                     Zeptej se rovnou tady v okně — tvoje data za posledních 30 dní (tréninky,
                     svalový objem, šlachy, únava i spánek) se pošlou automaticky s každým dotazem:
                   </p>
@@ -338,7 +338,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                         key={q}
                         type="button"
                         onClick={() => sendMessage(q)}
-                        className="min-h-[48px] rounded-2xl bg-[#111518] border border-white/[0.07] p-3 text-left text-xs font-medium text-[#CBD5E1] hover:bg-[#1E242B] hover:text-white transition-colors"
+                        className="min-h-[48px] rounded-2xl bg-inset border border-line p-3 text-left text-xs font-medium text-ink-secondary hover:bg-elevated hover:text-ink transition-colors"
                       >
                         {q}
                       </button>
@@ -355,8 +355,8 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                   <div
                     className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                       m.role === 'user'
-                        ? 'bg-[#A8C7FA] text-[#062E6F] font-medium'
-                        : 'bg-[#111518] border border-white/[0.07] text-[#E6E9ED]'
+                        ? 'bg-accent text-accent-fg font-medium'
+                        : 'bg-inset border border-line text-ink'
                     }`}
                   >
                     {m.text}
@@ -366,7 +366,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
 
               {loading && streamingText && (
                 <div className="flex justify-start">
-                  <div className="max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap bg-[#111518] border border-[#A8C7FA]/25 text-[#E6E9ED]">
+                  <div className="max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap bg-inset border border-accent/40 text-ink">
                     {streamingText}
                   </div>
                 </div>
@@ -374,19 +374,19 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
 
               {loading && !streamingText && (
                 <div className="flex justify-start">
-                  <div className="rounded-2xl bg-[#111518] border border-white/[0.07] px-4 py-3 text-xs text-[#9BA3AF]">
+                  <div className="rounded-2xl bg-inset border border-line px-4 py-3 text-xs text-ink-muted">
                     AI analyzuje tvoje tréninky a regeneraci…
                   </div>
                 </div>
               )}
 
               {errorMsg && (
-                <div className="rounded-2xl bg-[#2A1B1C] border border-[#EF4444]/35 p-3.5 text-xs text-[#FECACA] space-y-2.5">
+                <div className="rounded-2xl bg-red-50 border border-red-400/50 text-red-800 dark:bg-[#2A1B1C] dark:border-[#EF4444]/35 dark:text-[#FECACA] p-3.5 text-xs space-y-2.5">
                   <div>
                     <div className="font-semibold">Spojení se nezdařilo</div>
                     <div className="mt-0.5 leading-relaxed">{errorMsg}</div>
                     {backendUnavailable && (
-                      <div className="mt-1 text-[11px] text-[#E2E8F0]">
+                      <div className="mt-1 text-[11px] text-ink-secondary">
                         Tip: Otevři níže ChatGPT nebo Claude (rovnou předvyplní dotaz i data).
                       </div>
                     )}
@@ -405,7 +405,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                             <button
                               type="button"
                               onClick={() => sendMessage(lastUserQuestion)}
-                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-[11px] font-semibold text-[#062E6F]"
+                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 text-[11px] font-semibold text-accent-fg transition-colors"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               Zkusit znovu
@@ -417,18 +417,18 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => copyToClipboard(lastUserQuestion, 'ChatGPT')}
-                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
+                              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-surface border border-line-strong px-3 text-[11px] font-semibold text-ink hover:bg-elevated transition-colors"
                             >
-                              <ExternalLink className="w-3.5 h-3.5 text-[#A8C7FA]" />
+                              <ExternalLink className="w-3.5 h-3.5 text-accent" />
                               Otevřít ChatGPT (s daty)
                             </a>
                           )}
                           <button
                             type="button"
                             onClick={() => copyToClipboard(lastUserQuestion)}
-                            className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#111518] border border-white/[0.12] px-3 text-[11px] font-semibold text-[#E6E9ED]"
+                            className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-surface border border-line-strong px-3 text-[11px] font-semibold text-ink hover:bg-elevated transition-colors"
                           >
-                            <Copy className="w-3.5 h-3.5 text-[#A8C7FA]" />
+                            <Copy className="w-3.5 h-3.5 text-accent" />
                             Zkopírovat dotaz i data
                           </button>
                         </>
@@ -442,22 +442,22 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
             </div>
 
             {/* Quiet context inspection row + Input Form */}
-            <div className="shrink-0 border-t border-white/[0.08] bg-[#14181C]">
-              <div className="px-4 pt-2 flex items-center justify-between text-[11px] text-[#9BA3AF]">
+            <div className="shrink-0 border-t border-line bg-surface">
+              <div className="px-4 pt-2 flex items-center justify-between text-[11px] text-ink-muted">
                 <button
                   type="button"
                   onClick={() => setShowContext((s) => !s)}
-                  className="hover:text-[#E6E9ED] py-0.5"
+                  className="hover:text-ink py-0.5 transition-colors"
                 >
                   {showContext ? 'Skrýt připojená data' : 'Zobrazit připojená data'}
                 </button>
                 <button
                   type="button"
                   onClick={() => copyToClipboard()}
-                  className="inline-flex items-center gap-1 hover:text-[#E6E9ED] py-0.5"
+                  className="inline-flex items-center gap-1 hover:text-ink py-0.5 transition-colors"
                 >
                   {copiedNotice ? (
-                    <Check className="w-3 h-3 text-[#4ADE80]" />
+                    <Check className="w-3 h-3 text-emerald-600 dark:text-[#4ADE80]" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -476,13 +476,13 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Napiš dotaz k tréninku, prstům nebo únavě…"
-                  className="min-h-[46px] flex-1 rounded-2xl bg-[#0E1113] border border-white/[0.08] px-4 text-sm text-[#E6E9ED] placeholder:text-[#64748B]"
+                  className="min-h-[46px] flex-1 rounded-2xl bg-inset border border-line-strong px-4 text-sm text-ink placeholder:text-ink-muted"
                 />
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
                   aria-label="Odeslat dotaz"
-                  className="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-[#A8C7FA] text-[#062E6F] disabled:opacity-40 hover:bg-[#BED6FB] transition-colors"
+                  className="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-accent text-accent-fg disabled:opacity-40 hover:bg-accent-hover transition-colors"
                 >
                   <Send className="w-5 h-5" />
                 </button>
@@ -492,14 +492,14 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
         ) : (
           /* Single-Provider External AI Launch View + One-Tap Switch to Built-in Chat */
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-            <div className="rounded-2xl bg-[#111C2A] border border-[#A8C7FA]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="text-xs text-[#CBD5E1] leading-snug">
+            <div className="rounded-2xl bg-accent-soft border border-accent/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-xs text-ink-secondary leading-snug">
                 Nechceš kopírovat data a přepínat okna? Použij vestavěného AI poradce přímo tady.
               </div>
               <button
                 type="button"
                 onClick={onSwitchToBuiltin}
-                className="min-h-[38px] shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#A8C7FA] px-3 text-xs font-semibold text-[#062E6F] hover:bg-[#BED6FB]"
+                className="min-h-[38px] shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg hover:bg-accent-hover transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Chatovat přímo v aplikaci
@@ -507,15 +507,15 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
             </div>
 
             {!primaryLaunchHref ? (
-              <div className="rounded-2xl bg-[#271609] border border-[#F97316]/40 p-4 text-xs text-[#FDBA74] space-y-2.5">
+              <div className="rounded-2xl bg-amber-50 border border-amber-400/50 text-amber-900 dark:bg-[#271609] dark:border-[#F97316]/40 dark:text-[#FDBA74] p-4 text-xs space-y-2.5">
                 <div className="font-semibold">Vlastní AI odkaz není nastaven</div>
-                <p className="text-[#CBD5E1]">
+                <p className="text-ink-secondary">
                   Doplň v Nastavení platnou webovou adresu své AI (např. https://chat.mistral.ai).
                 </p>
                 <button
                   type="button"
                   onClick={onOpenAiSettings}
-                  className="min-h-[40px] rounded-xl bg-[#A8C7FA] px-3.5 text-xs font-semibold text-[#062E6F]"
+                  className="min-h-[40px] rounded-xl bg-accent hover:bg-accent-hover px-3.5 text-xs font-semibold text-accent-fg transition-colors"
                 >
                   Otevřít Nastavení
                 </button>
@@ -523,7 +523,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
             ) : (
               <>
                 <div className="space-y-2">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">
+                  <label className="block text-xs font-medium text-ink-secondary">
                     Tvůj dotaz pro {activeLabel} (volitelné)
                   </label>
                   <input
@@ -531,7 +531,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                     value={externalQuestion}
                     onChange={(e) => setExternalQuestion(e.target.value)}
                     placeholder="Např. Můžu zítra lézt těžké bouldery?"
-                    className="min-h-[46px] w-full rounded-2xl bg-[#111518] border border-white/[0.08] px-4 text-sm text-[#E6E9ED] placeholder:text-[#64748B]"
+                    className="min-h-[46px] w-full rounded-2xl bg-inset border border-line-strong px-4 text-sm text-ink placeholder:text-ink-muted"
                   />
                 </div>
 
@@ -540,7 +540,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => copyToClipboard(externalQuestion, activeLabel)}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#A8C7FA] px-4 text-sm font-semibold text-[#062E6F] hover:bg-[#BED6FB] transition-colors"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-accent-fg hover:bg-accent-hover transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   {providerDef.supportsUrlPrefill
@@ -548,14 +548,14 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                     : `Zkopírovat data & otevřít ${activeLabel}`}
                 </a>
 
-                <p className="text-[11px] text-[#9BA3AF] leading-relaxed">
+                <p className="text-[11px] text-ink-muted leading-relaxed">
                   {providerDef.supportsUrlPrefill
                     ? `${activeLabel} automaticky předvyplní dotaz i přehled tréninků přímo do psacího pole. Kompletní 30denní export máš navíc zálohovaný ve schránce.`
                     : `Po kliknutí se dotaz i tréninková data zkopírují do schránky a otevře se ${activeLabel}. Pro chat bez přepínání oken můžeš kdykoli kliknout výše na „Chatovat přímo v aplikaci“.`}
                 </p>
 
                 <div className="space-y-2 pt-1">
-                  <div className="text-xs font-medium text-[#9BA3AF]">
+                  <div className="text-xs font-medium text-ink-muted">
                     Rychlé dotazy jedním klepnutím:
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -568,28 +568,28 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => copyToClipboard(q, activeLabel)}
-                          className="min-h-[52px] flex items-center justify-between gap-2 rounded-2xl bg-[#111518] border border-white/[0.07] p-3 text-left text-xs font-medium text-[#CBD5E1] hover:bg-[#1E242B] hover:text-white transition-colors"
+                          className="min-h-[52px] flex items-center justify-between gap-2 rounded-2xl bg-inset border border-line p-3 text-left text-xs font-medium text-ink-secondary hover:bg-elevated hover:text-ink transition-colors"
                         >
                           <span>{q}</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#A8C7FA] shrink-0" />
+                          <ExternalLink className="w-3.5 h-3.5 text-accent shrink-0" />
                         </a>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs text-[#9BA3AF]">
+                <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-ink-muted">
                   <button
                     type="button"
                     onClick={() => setShowContext((s) => !s)}
-                    className="hover:text-[#E6E9ED] py-1"
+                    className="hover:text-ink py-1 transition-colors"
                   >
                     {showContext ? 'Skrýt připojená data' : 'Zobrazit připojená data'}
                   </button>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(externalQuestion)}
-                    className="inline-flex items-center gap-1.5 hover:text-[#E6E9ED] py-1"
+                    className="inline-flex items-center gap-1.5 hover:text-ink py-1 transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     Jen zkopírovat vše

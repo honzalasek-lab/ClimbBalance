@@ -122,13 +122,13 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
 
   return (
     <div className={compact ? 'space-y-1.5' : 'space-y-2.5'}>
-      <div className="flex items-center justify-between gap-2 drop-shadow-sm">
-        <span className="text-xs sm:text-sm font-medium text-[#E2E8F0]">{label}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs sm:text-sm font-semibold text-ink">{label}</span>
         <div className="flex items-center gap-2">
           {subtitle && (
-            <span className="font-mono-tabular text-xs text-[#CBD5E1]">{subtitle}</span>
+            <span className="font-mono-tabular text-xs text-ink-muted">{subtitle}</span>
           )}
-          <span className="font-mono-tabular text-sm sm:text-base font-bold text-[#A8C7FA]">
+          <span className="font-mono-tabular text-sm sm:text-base font-bold text-accent">
             {displayText}
           </span>
         </div>
@@ -136,7 +136,7 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
 
       {/* Stepper + Pointer-Captured Touch Slider (0.5 step + cvak-cvak detent) */}
       <div
-        className={`flex items-center gap-2.5 rounded-2xl bg-[#111518]/80 backdrop-blur-xs border border-white/[0.08] ${
+        className={`flex items-center gap-2.5 rounded-2xl bg-inset border border-line-strong ${
           compact ? 'px-2 py-1.5' : 'px-2.5 py-2'
         }`}
       >
@@ -149,7 +149,7 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
           aria-label={`Snížit ${label}`}
           className={`${
             compact ? 'min-h-[38px] min-w-[38px]' : 'min-h-[42px] min-w-[42px]'
-          } flex items-center justify-center rounded-xl bg-[#1E2329] text-[#E6E9ED] hover:bg-[#272E36] active:scale-95 transition-transform`}
+          } flex items-center justify-center rounded-xl bg-elevated text-ink hover:bg-elevated-hover active:scale-95 transition-transform`}
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -172,9 +172,9 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
           } flex items-center touch-none select-none cursor-grab active:cursor-grabbing focus:outline-none`}
         >
           {/* Subtle notched rail */}
-          <div className="w-full h-2.5 rounded-full bg-[#222830] overflow-hidden relative">
+          <div className="w-full h-2.5 rounded-full bg-elevated overflow-hidden relative">
             <div
-              className="h-full rounded-full bg-[#A8C7FA] transition-[width] duration-75"
+              className="h-full rounded-full bg-accent transition-[width] duration-75"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -184,8 +184,8 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
             aria-hidden="true"
             className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 ${
               compact ? 'h-5 w-5' : 'h-6 w-6'
-            } rounded-full bg-[#A8C7FA] border-2 border-[#062E6F] shadow-lg transition-transform duration-75 ${
-              isDragging ? 'scale-125 ring-4 ring-[#A8C7FA]/30' : ''
+            } rounded-full bg-accent border-2 border-surface shadow-lg transition-transform duration-75 ${
+              isDragging ? 'scale-125 ring-4 ring-accent/30' : ''
             }`}
             style={{ left: `${pct}%` }}
           />
@@ -200,7 +200,7 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
           aria-label={`Zvýšit ${label}`}
           className={`${
             compact ? 'min-h-[38px] min-w-[38px]' : 'min-h-[42px] min-w-[42px]'
-          } flex items-center justify-center rounded-xl bg-[#1E2329] text-[#E6E9ED] hover:bg-[#272E36] active:scale-95 transition-transform`}
+          } flex items-center justify-center rounded-xl bg-elevated text-ink hover:bg-elevated-hover active:scale-95 transition-transform`}
         >
           <Plus className="w-4 h-4" />
         </button>
@@ -223,8 +223,8 @@ export const TouchTimeControl: React.FC<TouchTimeControlProps> = ({
                 compact ? 'min-h-[34px]' : 'min-h-[36px]'
               } flex-1 min-w-[46px] rounded-xl px-2 font-mono-tabular text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-[#A8C7FA] text-[#062E6F]'
-                  : 'bg-[#111518]/80 backdrop-blur-xs text-[#CBD5E1] border border-white/[0.08] hover:text-[#E6E9ED]'
+                  ? 'bg-accent text-accent-fg shadow-sm'
+                  : 'bg-inset text-ink-secondary border border-line hover:text-ink hover:border-line-strong'
               }`}
             >
               {formatPreset ? formatPreset(p) : `${String(p).replace('.', ',')} ${unit}`}

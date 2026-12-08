@@ -1,20 +1,83 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    color-scheme: dark;
-  }
+:root {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
 
+  --kl-canvas: #F2F5F9;
+  --kl-surface: #FFFFFF;
+  --kl-inset: #EDF1F7;
+  --kl-elevated: #E2E8F0;
+  --kl-elevated-hover: #D4DEE9;
+  --kl-ink: #0F172A;
+  --kl-ink-secondary: #334155;
+  --kl-ink-muted: #5B6B82;
+  --kl-line: rgba(15, 23, 42, 0.10);
+  --kl-line-strong: rgba(15, 23, 42, 0.18);
+  --kl-accent: #1D4ED8;
+  --kl-accent-hover: #1E40AF;
+  --kl-accent-fg: #FFFFFF;
+  --kl-accent-soft: rgba(29, 78, 216, 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --kl-canvas: #0E1113;
+  --kl-surface: #171B1F;
+  --kl-inset: #111518;
+  --kl-elevated: #222830;
+  --kl-elevated-hover: #2B333E;
+  --kl-ink: #F1F5F9;
+  --kl-ink-secondary: #CBD5E1;
+  --kl-ink-muted: #9BA3AF;
+  --kl-line: rgba(255, 255, 255, 0.09);
+  --kl-line-strong: rgba(255, 255, 255, 0.16);
+  --kl-accent: #A8C7FA;
+  --kl-accent-hover: #BED6FB;
+  --kl-accent-fg: #062E6F;
+  --kl-accent-soft: rgba(168, 199, 250, 0.16);
+}
+
+/* Frosted translucency when Sport-Reactive Background ('ambient') is enabled */
+.ambient-mode {
+  --kl-surface: rgba(255, 255, 255, 0.84);
+  --kl-inset: rgba(237, 241, 247, 0.78);
+}
+
+.dark.ambient-mode {
+  --kl-surface: rgba(20, 24, 29, 0.78);
+  --kl-inset: rgba(14, 18, 22, 0.72);
+}
+
+@theme inline {
+  --color-canvas: var(--kl-canvas);
+  --color-surface: var(--kl-surface);
+  --color-inset: var(--kl-inset);
+  --color-elevated: var(--kl-elevated);
+  --color-elevated-hover: var(--kl-elevated-hover);
+  --color-ink: var(--kl-ink);
+  --color-ink-secondary: var(--kl-ink-secondary);
+  --color-ink-muted: var(--kl-ink-muted);
+  --color-line: var(--kl-line);
+  --color-line-strong: var(--kl-line-strong);
+  --color-accent: var(--kl-accent);
+  --color-accent-hover: var(--kl-accent-hover);
+  --color-accent-fg: var(--kl-accent-fg);
+  --color-accent-soft: var(--kl-accent-soft);
+}
+
+@layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #0E1113;
-    color: #E6E9ED;
+    background-color: var(--kl-canvas);
+    color: var(--kl-ink);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   .font-mono-tabular {
@@ -27,7 +90,7 @@
   }
 }
 
-/* Custom subtle scrollbars for dark Android/Material aesthetic */
+/* Subtle dual-theme scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -38,12 +101,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.18);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.30);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 @media (prefers-reduced-motion: reduce) {
