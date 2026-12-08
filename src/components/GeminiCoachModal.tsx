@@ -17,6 +17,13 @@ interface ChatMessage {
   text: string;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function getApiUrl(endpointPath: string): string {
+  const cleanPath = endpointPath.replace(/^\/+/, '');
+  return API_BASE_URL ? `${API_BASE_URL}/${cleanPath}` : `./${cleanPath}`;
+}
+
 const STARTER_PROMPTS = [
   'Co mám dnes trénovat vzhledem k únavě a prstům?',
   'Zhodnoť můj týdenní objem a rovnováhu partií.',
@@ -67,6 +74,38 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || activeProviderId !== 'builtin_gemini') return;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    fetch(getApiUrl('api/health'), {
+      method: 'GET',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          if (!cancelled) setBackendUnavailable(true);
+          return;
+        }
+        const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+        if (!cancelled) {
+          setBackendUnavailable(!data?.ok);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !controller.signal.aborted) {
+          setBackendUnavailable(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [isOpen, activeProviderId]);
+
   if (!isOpen) return null;
 
   const buildFullClipboardText = (question?: string) => {
@@ -100,7 +139,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     nextMessages: ChatMessage[],
     signal: AbortSignal
   ): Promise<string> => {
-    const res = await fetch('./api/gemini/chat', {
+    const res = await fetch(getApiUrl('api/gemini/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -123,7 +162,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
       setBackendUnavailable(true);
       throw new Error(
-        'Vestavěný AI chat vyžaduje běžící backend server (na čistě statickém hostingu bez serveru není dostupný).'
+        'Vestavěný AI chat vyžaduje běžící backend server (na čistě statickém hostingu, jako je GitHub Pages bez připojeného serveru, není dostupný).'
       );
     }
 
@@ -141,7 +180,6 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     setMessages(nextMessages);
     setInput('');
     setErrorMsg(null);
-    setBackendUnavailable(false);
     setStreamingText('');
     setLoading(true);
 
@@ -149,7 +187,7 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
     abortControllerRef.current = controller;
 
     try {
-      const res = await fetch('./api/gemini/chat/stream', {
+      const res = await fetch(getApiUrl('api/gemini/chat/stream'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -326,6 +364,56 @@ export const GeminiCoachModal: React.FC<GeminiCoachModalProps> = ({
           <>
             {/* Clean In-App Chat Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+              {backendUnavailable && !errorMsg && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-400/50 text-amber-950 dark:bg-[#27180B] dark:border-[#F59E0B]/40 dark:text-[#FDE68A] p-4 text-xs space-y-3">
+                  <div className="space-y-1">
+                    <div className="font-bold text-sm text-ink">
+                      Vestavěný AI chat potřebuje backend server
+                    </div>
+                    <p className="text-ink-secondary leading-relaxed">
+                      Na statickém hostingu (např. GitHub Pages) neběží Node.js server s Gemini
+                      API. Můžeš ale jedním kliknutím otevřít externí AI s automaticky připojenými
+                      tréninkovými daty, nebo připojit vlastní backend přes{' '}
+                      <span className="font-mono-tabular font-semibold">VITE_API_BASE_URL</span>.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(['chatgpt', 'claude', 'gemini_web'] as const).map((pid) => {
+                      const label =
+                        pid === 'chatgpt'
+                          ? 'ChatGPT'
+                          : pid === 'claude'
+                            ? 'Claude'
+                            : 'Gemini (web)';
+                      const compact = generateCompactAiPrompt(state, input.trim() || undefined);
+                      const href = buildAiLaunchUrl(pid, undefined, compact);
+                      if (!href) return null;
+                      return (
+                        <a
+                          key={pid}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => copyToClipboard(input.trim() || undefined, label)}
+                          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-surface border border-line-strong px-3 text-xs font-semibold text-ink hover:bg-elevated transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-accent" />
+                          {label}
+                        </a>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={onOpenAiSettings}
+                      className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg hover:bg-accent-hover transition-colors"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      Změnit výchozí AI
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {messages.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-xs text-ink-muted leading-relaxed">
